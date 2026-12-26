@@ -1,5 +1,5 @@
 /* 타로첩 — 카드 뽑기: 섞고, 고르고, 한 장씩 뒤집기 (cards.json · 브라우저에서만 동작, 질문·결과는 저장하지 않음)
- * #tarot-app  : /draw/ — 한 장 · 세 장(과거·현재·미래) · 예아니오, 주제(연애·재물·직장·건강), 공유 링크 #r=모드:주제:카드,카드.r
+ * #tarot-app  : /draw/ — 한 장 · 세 장(과거·현재·미래) · 양자택일 · 예아니오, 주제(연애·재물·직장·건강), 공유 링크 #r=모드:주제:카드,카드.r
  * #tarot-mini : 홈 — 부채꼴 일곱 장 중 한 장 */
 (function () {
   'use strict';
@@ -94,6 +94,7 @@
     var MODES = {
       one: { n: 1, pos: ['나의 카드'], hint: '마음이 가는 카드 한 장을 고르세요' },
       three: { n: 3, pos: ['과거 · 원인', '현재 · 상황', '미래 · 흐름'], hint: '마음이 가는 카드 세 장을 차례로 고르세요' },
+      choice: { n: 3, pos: ['A를 고르면', 'B를 고르면', '고르기 전에'], hint: 'A, B, 살필 점 순서로 세 장을 고르세요' },   /* 양자택일 (2026-12-26) */
       yesno: { n: 1, pos: ['답을 여는 카드'], hint: '질문을 떠올리며 카드 한 장을 고르세요' },
       year: { n: 5, pos: ['한 해의 주제', '1~3월', '4~6월', '7~9월', '10~12월'], hint: '새해를 떠올리며 카드 다섯 장을 차례로 고르세요' }   /* /new-year/ 전용 (2026-12-26) */
     };
@@ -104,12 +105,18 @@
     var modeBtns = root.querySelectorAll('.t-modes button');
     var topicBtns = root.querySelectorAll('.t-topics button');
     var el = { topics: $('.t-topics'), q: $('#t-q'), stage: $('.t-stage'), deck: $('.t-deck'), spread: $('.t-spread'), slots: $('.t-slots'),
-      status: $('.t-status'), go: $('#t-go'), reads: $('.t-reads'), final: $('.t-final'), note: $('.t-shared') };
+      ab: $('.t-ab'), qbox: $('#t-q').parentNode, status: $('.t-status'), go: $('#t-go'), reads: $('.t-reads'), final: $('.t-final'), note: $('.t-shared') };
 
     function setStatus(t) { el.status.textContent = t; }
     function setPhase(p) { st.phase = p; root.setAttribute('data-phase', p); }
+    /* 양자택일에서 적은 두 이름 — 이 화면의 입력 칸에만 있고 주소·통계·저장·그림에는 넣지 않는다 */
+    function abName(i) { var f = el.ab && el.ab.querySelectorAll('input')[i]; return f ? f.value.trim().replace(/\s+/g, ' ').slice(0, 20) : ''; }
+    function posOf(i) { var n = st.mode === 'choice' && i < 2 ? abName(i) : ''; return n ? 'AB'[i] + ' · ' + n : MODES[st.mode].pos[i]; }
+    function slotPos(i) { var s = posOf(i); return s.length > 13 ? s.slice(0, 12) + '…' : s; }   /* 카드 위 좁은 자리 */
     function setMode(m) {
       st.mode = m;
+      root.setAttribute('data-mode', m);
+      if (el.ab) { el.ab.hidden = m !== 'choice'; el.qbox.hidden = m === 'choice'; }
       modeBtns.forEach(function (b) { var on = b.getAttribute('data-mode') === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       el.topics.hidden = m === 'yesno';
     }
@@ -121,11 +128,12 @@
       var m = MODES[st.mode];
       el.slots.className = 't-slots n' + m.n;
       el.slots.innerHTML = m.pos.map(function (p, i) {
-        return '<div class="tslot" data-i="' + i + '"><div class="tslot-pos">' + esc(p) + '</div><div class="tslot-box"></div></div>';
+        return '<div class="tslot" data-i="' + i + '"><div class="tslot-pos">' + esc(slotPos(i)) + '</div><div class="tslot-box"></div></div>';
       }).join('');
       el.slots.hidden = false;
     }
     function reset(keepMode) {
+      if (st.phase === 'done') keep(false);
       setPhase('idle'); st.picks = []; st.deck = []; st.busy = false;
       if (st.shared) { st.shared = false; el.note.hidden = true; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
       el.spread.innerHTML = ''; el.spread.className = 't-spread'; el.slots.hidden = true; el.slots.innerHTML = '';
@@ -195,7 +203,7 @@
       var box = slot.querySelector('.tslot-box');
       st.busy = true;
       fly(btn, box).then(function () {
-        box.innerHTML = '<button type="button" class="tcard inslot" data-k="' + k + '" aria-label="' + esc(m.pos[k]) + ' 카드 뒤집기">' + cardInner() + '</button>';
+        box.innerHTML = '<button type="button" class="tcard inslot" data-k="' + k + '" aria-label="' + esc(posOf(k)) + ' 카드 뒤집기">' + cardInner() + '</button>';
         slot.classList.add('filled');
         st.busy = false;
         if (st.picks.length < m.n) { setStatus(m.hint + ' (' + st.picks.length + '/' + m.n + ')'); return; }
@@ -221,7 +229,7 @@
       var k = +btn.getAttribute('data-k'), p = st.picks[k];
       putFront(btn, p);
       btn.classList.add('open');
-      btn.setAttribute('aria-label', MODES[st.mode].pos[k] + ': ' + p.c.n + (p.rev ? ' 역방향' : ' 정방향'));
+      btn.setAttribute('aria-label', posOf(k) + ': ' + p.c.n + (p.rev ? ' 역방향' : ' 정방향'));
       p.opened = true;
       wait(380).then(function () {
         renderReads();
@@ -233,6 +241,7 @@
       var base = '/c/' + c.s + '/';
       var url = t !== 'all' ? base + t + '/' : (rev ? base + 'reversed/' : base);
       var text = t !== 'all' ? c.t[t][rev ? 1 : 0] : (rev ? c.rv : c.up);
+      if (st.mode === 'choice') text = (text.match(/^.+?[.!?](?=\s|$)(\s+.+?[.!?](?=\s|$))?/) || [text])[0];   /* 나란히 놓으니 두 문장까지 */
       var h = '<article class="tread"><div class="tr-pos">' + esc(pos) + '</div>' +
         '<h3><a href="' + url + '">' + esc(c.n) + '</a> <span class="tr-dir ' + (rev ? 'rv' : 'up') + '">' + (rev ? '역방향' : '정방향') + '</span> <span class="tr-grp">' + esc(c.g) + '</span></h3>' +
         '<div class="kw ' + (rev ? 'rv' : 'up') + '">' + kws(c, rev) + '</div>' +
@@ -248,15 +257,17 @@
       return h;
     }
     function renderReads() {
-      var m = MODES[st.mode], q = (el.q.value || '').trim();
+      var q = st.mode === 'choice' ? '' : (el.q.value || '').trim();
       var html = q ? '<div class="t-qecho">질문 · ' + esc(q) + '</div>' : '';
-      st.picks.forEach(function (p, i) { if (p.opened) html += readHtml(p, m.pos[i]); });
+      st.picks.forEach(function (p, i) { if (p.opened) html += readHtml(p, posOf(i)).replace('class="tread"', 'class="tread p' + i + '"'); });
       el.reads.innerHTML = html;
+      el.reads.classList.toggle('ab', st.mode === 'choice');
     }
     /* 결과 한 줄 — 화면 풀이와 그림이 같이 쓴다 */
     function oneLine() {
       var k = st.picks.map(function (p) { return '‘' + (p.rev ? p.c.kr : p.c.ku)[0] + '’'; }), c = st.picks[0].c;
       if (st.mode === 'three') return '과거엔 ' + k[0] + ', 지금은 ' + k[1] + ', 앞으로는 ' + k[2] + '의 흐름이에요.';
+      if (st.mode === 'choice') return 'A는 ' + k[0] + ', B는 ' + k[1] + ' 쪽 이야기예요. 고르기 전에 ' + k[2] + '도 떠올려 보세요.';
       if (st.mode === 'year') return '한 해의 주제는 ' + k[0] + '. 1~3월 ' + k[1] + ', 4~6월 ' + k[2] + ', 7~9월 ' + k[3] + ', 10~12월 ' + k[4] + ' 차례로 흘러가요.';
       if (st.mode === 'yesno') return st.picks[0].rev ? '역방향이라 답이 약해져요. 조건이 붙거나 때가 늦어질 수 있어요.' : c.ynn;
       return c.ad;
@@ -271,6 +282,17 @@
       return '<div class="tsum"><b>세 장을 이어 읽으면</b><p>' + esc(oneLine()) + '</p>' +
         notes.map(function (n) { return '<p class="sub">' + esc(n) + '</p>'; }).join('') + '<p class="sub"><a href="/spreads/">쓰리카드 읽는 법 →</a></p></div>';
     }
+    /* 양자택일 — 어느 쪽이 낫다고 말하지 않고, 두 길이 무엇에 관한 이야기인지와 살필 점만 */
+    var LEAN = { major: '삶의 큰 전환', wands: '하고 싶은 마음과 추진력', cups: '감정과 관계', swords: '판단과 대화', pentacles: '돈과 현실' };
+    function choiceSummary() {
+      var a = st.picks[0], b = st.picks[1], ka = a.c.a === 'major' ? 'major' : a.c.su, kb = b.c.a === 'major' ? 'major' : b.c.su;
+      var lean = ka === kb ? '두 길 모두 ‘' + LEAN[ka] + '’에 관한 이야기가 커요.' : 'A는 ‘' + LEAN[ka] + '’, B는 ‘' + LEAN[kb] + '’에 관한 이야기가 커요.';
+      var dir = a.rev && b.rev ? '둘 다 역방향이에요. 지금 꼭 정해야 하는 일인지, 더 알아볼 것이 남았는지 먼저 살펴보세요.'
+        : a.rev || b.rev ? (a.rev ? 'A' : 'B') + '는 역방향이에요. 안 된다는 뜻이 아니라, 그 길을 고른다면 미리 챙길 것이 있다는 뜻이에요.'
+        : '둘 다 정방향이에요. 어느 쪽이든 카드의 뜻이 그대로 드러나는 편이에요.';
+      return '<div class="tsum"><b>두 길을 나란히 보면</b><p>' + esc(oneLine()) + '</p><p class="sub">' + esc(lean) + '</p><p class="sub">' + esc(dir) + '</p>' +
+        '<p class="t-ask">카드를 뒤집기 전, 어느 쪽이 좋게 나오기를 바랐나요? 결정은 그 마음에서 시작해도 괜찮아요.</p></div>';
+    }
     function yearSummary() {
       var up = st.picks.slice(1).filter(function (p) { return !p.rev; }).length;
       return '<div class="tsum"><b>한 해를 이어 읽으면</b><p>' + esc(oneLine()) + '</p>' +
@@ -279,15 +301,22 @@
     function done() {
       setPhase('done');
       setStatus('');
-      el.final.innerHTML = (st.mode === 'three' ? summary() : st.mode === 'year' ? yearSummary() : '') +
+      el.final.innerHTML = (st.mode === 'three' ? summary() : st.mode === 'choice' ? choiceSummary() : st.mode === 'year' ? yearSummary() : '') +
         '<div class="t-acts"><button type="button" class="btn" id="t-share">결과 공유하기</button><button type="button" class="btn ghost" id="t-pic">그림으로 저장</button><button type="button" class="btn ghost" id="t-again">다시 뽑기</button></div>' +
         '<p class="t-toast" role="status" hidden></p>';
       el.final.hidden = false;
       el.go.hidden = true;
+      keep(true);
+      if (st.back) { st.back = false; return; }   /* 되돌아온 화면은 다시 세지 않는다 */
       track('tarot_reveal', { mode: st.mode, topic: st.topic, cards: st.picks.map(function (p) { return p.c.s + (p.rev ? '.r' : ''); }).join(',') });
     }
 
     /* 공유 */
+    /* 카드 풀이를 보러 갔다가 뒤로 와도 뽑은 카드가 남게 — 이 방문 기록 칸(history.state)에 카드만 둔다. 주소·저장소에는 남기지 않는다 */
+    function keep(on) {
+      if (st.shared) return;
+      try { history.replaceState(on ? { tarot: resultUrl().split('#')[1] } : null, ''); } catch (e) { /* 무시 */ }
+    }
     function resultUrl() {
       return location.origin + (st.mode === 'year' ? '/new-year/' : '/draw/') + '#r=' + st.mode + ':' + (st.mode === 'yesno' ? 'all' : st.topic) + ':' +
         st.picks.map(function (p) { return p.c.s + (p.rev ? '.r' : ''); }).join(',');
@@ -374,7 +403,7 @@
       return cv;
     }
     function picTitle() {
-      var t = st.mode === 'year' ? (root.getAttribute('data-year') || '') + '년 신년 타로' : { one: '한 장 타로', three: '세 장 타로', yesno: '예·아니오 타로' }[st.mode];
+      var t = st.mode === 'year' ? (root.getAttribute('data-year') || '') + '년 신년 타로' : { one: '한 장 타로', three: '세 장 타로', choice: '양자택일 타로', yesno: '예·아니오 타로' }[st.mode];
       return t + (st.mode !== 'yesno' && st.topic !== 'all' ? ' · ' + TOPIC[st.topic] : '');
     }
     function dropPic() { var o = el.final.querySelector('.t-pic'); if (o) o.remove(); }
@@ -382,7 +411,7 @@
       if (el.final.querySelector('.t-pic')) { dropPic(); return; }
       if (btn.disabled) return;
       btn.disabled = true;
-      var topic = st.topic, words = picTitle() + oneLine() + '→정역방향한해의주제과거원인현재상황미래흐름나카드답을여는예아니오보류' + st.picks.map(function (p) { return p.c.n + p.c.r; }).join('');
+      var topic = st.topic, words = picTitle() + oneLine() + '→정역방향한해의주제를고르면전에과거원인현재상황미래흐름나카드답을여는예아니오보류' + st.picks.map(function (p) { return p.c.n + p.c.r; }).join('');
       var fonts = document.fonts && document.fonts.load ? Promise.all(['600 20px "Noto Serif KR"', '700 20px "Noto Serif KR"', '500 20px "Noto Sans KR"'].map(function (f) { return document.fonts.load(f, words); })).catch(function () {}) : Promise.resolve();
       fonts = Promise.race([fonts, new Promise(function (res) { setTimeout(res, 3000); })]);
       Promise.all([Promise.all(st.picks.map(function (p) { return glyphImg(p.c); })), fonts]).then(function (r) {
@@ -409,13 +438,14 @@
 
     /* 공유받은 결과 열기 — #r=모드:주제:카드,카드.r */
     function openShared() {
-      var m = /^#r=([a-z]+):([a-z]+):([a-z0-9.,-]+)$/.exec(location.hash);
+      var mine = !location.hash && history.state && history.state.tarot;
+      var m = /^#r=([a-z]+):([a-z]+):([a-z0-9.,-]+)$/.exec(mine ? '#' + mine : location.hash);
       if (!m || !MODES[m[1]] || !TOPIC[m[2]] || (m[1] === 'year' ? FIXED !== 'year' : FIXED)) return Promise.resolve(false);
       return load().then(function () {
         var list = m[3].split(',').map(function (x) { var rev = /\.r$/.test(x), s = x.replace(/\.r$/, ''); return bySlug[s] ? { c: bySlug[s], rev: rev, opened: true } : null; });
         if (list.length !== MODES[m[1]].n || list.some(function (x) { return !x; })) return false;
         setMode(m[1]); setTopic(m[2]);
-        st.picks = list; setPhase('revealing'); st.shared = true;
+        st.picks = list; setPhase('revealing'); st.shared = !mine; st.back = !!mine;
         makeSlots();
         el.slots.querySelectorAll('.tslot').forEach(function (slot, i) {
           var box = slot.querySelector('.tslot-box');
@@ -424,7 +454,7 @@
           slot.classList.add('filled');
         });
         el.stage.hidden = true; el.deck.hidden = true;
-        el.note.hidden = false;
+        el.note.hidden = !st.shared; setStatus('');
         renderReads();
         done();
         el.go.hidden = true;
@@ -443,16 +473,18 @@
     topicBtns.forEach(function (b) {
       b.addEventListener('click', function () {
         setTopic(b.getAttribute('data-topic')); dropPic();
-        if (st.phase === 'revealing' || st.phase === 'done') { renderReads(); if (st.phase === 'done' && st.shared) history.replaceState(null, '', resultUrl().replace(location.origin, '')); }
+        if (st.phase === 'revealing' || st.phase === 'done') { renderReads(); if (st.phase === 'done') { if (st.shared) history.replaceState(null, '', resultUrl().replace(location.origin, '')); else keep(true); } }
       });
     });
     root.querySelectorAll('.t-ex button').forEach(function (b) {   /* 질문 예시 (/draw/ 에만 있다) */
       b.addEventListener('click', function () {
         if (st.busy) return;
         setMode(b.getAttribute('data-m')); setTopic(b.getAttribute('data-t'));
-        el.q.value = b.textContent;
+        if (b.getAttribute('data-m') === 'choice') b.getAttribute('data-ab').split('|').forEach(function (x, i) { el.ab.querySelectorAll('input')[i].value = x; });
+        else el.q.value = b.textContent;
         el.go.hidden = false; reset(true);
         setStatus('질문을 떠올리며 카드를 섞으세요.');
+        if (st.mode === 'choice') el.go.focus({ preventScroll: true });   /* 예시 줄은 양자택일에서 숨는다 */
       });
     });
     el.go.addEventListener('click', function () { el.go.hidden = false; shuffleAndDeal(); });
@@ -464,11 +496,24 @@
       else if (e.target.closest('#t-again')) { el.go.hidden = false; reset(true); shuffleAndDeal(); }
       else if (e.target.closest('#t-fresh')) { el.go.hidden = false; reset(true); el.stage.scrollIntoView({ behavior: REDUCE ? 'auto' : 'smooth', block: 'center' }); }
     });
+    if (el.ab) {
+      el.ab.addEventListener('input', function () {   /* 이름을 고치면 카드 위 이름과 풀이도 바로 */
+        if (st.mode !== 'choice') return;
+        el.slots.querySelectorAll('.tslot').forEach(function (s, i) { s.querySelector('.tslot-pos').textContent = slotPos(i); });
+        if (st.phase === 'revealing' || st.phase === 'done') renderReads();
+      });
+      el.ab.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        var f = el.ab.querySelectorAll('input');
+        if (e.target === f[0]) f[1].focus(); else if (st.phase === 'idle') { e.target.blur(); shuffleAndDeal(); }
+      });
+    }
     el.q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (st.phase === 'idle') shuffleAndDeal(); } });
 
-    var qm = new URLSearchParams(location.search).get('mode');
-    setMode(FIXED || (MODES[qm] && qm !== 'year' ? qm : 'one'));
-    setTopic('all');
+    var qs = new URLSearchParams(location.search), qm = qs.get('mode'), qt = qs.get('topic');
+    setMode(FIXED || (MODES.hasOwnProperty(qm) && qm !== 'year' ? qm : 'one'));
+    setTopic(!FIXED && qm !== 'yesno' && TOPIC.hasOwnProperty(qt) ? qt : 'all');   /* 첫 화면의 '이런 게 궁금할 때' */
     root.classList.add('ready');
     openShared().then(function (shown) { if (!shown) { reset(true); load().catch(function () {}); } });
   }

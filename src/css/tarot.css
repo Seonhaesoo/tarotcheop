@@ -117,6 +117,20 @@
 .t-shared { padding: 12px 14px; margin-bottom: 12px; border-radius: 10px; background: #FBF3E6; border: 1px solid #EBD9BD; font-size: 13.5px; }
 .t-shared .btn { margin-left: 6px; padding: 6px 12px; font-size: 13px; }
 
+/* 양자택일 (2026-12-26) — 두 칸, 나란한 풀이 */
+.t-ab { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.t-ab[hidden], .t-q[hidden] { display: none; }
+.tapp[data-mode="choice"] .t-ex { display: none; }
+.t-ab .t-q input { min-height: 44px; min-width: 0; }
+.t-ab .sub { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+.tapp[data-mode="choice"] .tslot-pos { display: flex; align-items: flex-end; justify-content: center; height: 2.8em; line-height: 1.4; letter-spacing: 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: hidden; }
+.t-reads.ab { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.t-reads.ab .p1 { grid-column: 2; grid-row: 1; } .t-reads.ab .p2 { grid-column: 1 / -1; }
+.t-reads.ab .p0, .t-reads.ab .p1 { padding: 12px; border-top: 3px solid var(--seal); } .t-reads.ab .p1 { border-top-color: #2F5D8A; }
+.t-reads.ab .p0 .tr-grp, .t-reads.ab .p1 .tr-grp { display: none; }
+.t-reads.ab .tr-pos { font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: 0; overflow-wrap: anywhere; }
+.t-ask { font-weight: 600; color: var(--ink) !important; }
+
 /* 카드 한 장 — 뒷면·앞면이 붙은 채 Y축으로 뒤집힌다 */
 .tcard { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; perspective: 900px; -webkit-tap-highlight-color: transparent; font: inherit; }
 .tflip { position: relative; display: block; width: 100%; aspect-ratio: 200 / 320; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.2, .75, .25, 1); }
@@ -231,6 +245,16 @@
   .tflip, .t-spread .tcard, .tm-fan, .tm-fan .tcard, .t-deck, .tghost { transition: none !important; }
   .t-deck.shuffling .tdk, .tslot-box .tcard, .tread, .tsum, .tm-card { animation: none !important; }
 }
+
+/* 홈 — 궁금한 질문 네 가지, 오늘·이달의 카드 (2026-12-26) */
+.asks .hubs a { border-left: 3px solid var(--seal); }
+.asks .hubs a b { font-family: var(--serif); line-height: 1.4; word-break: keep-all; }
+.todays { display: grid; gap: 12px; margin: 14px 0; }
+.todays .today { margin: 0; }
+.mlinks { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.mlinks a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 600; font-size: 13px; text-decoration: none; }
+@media (min-width: 768px) { .todays { grid-template-columns: 1fr 1fr; } .asks .hubs { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 560px) { .todays .today { flex-direction: row; } }
 
 /* 시안 A(2026-10-08) */
 .hero p.hero-over { margin: 0 auto 10px; color: var(--seal); font-size: 12px; }
