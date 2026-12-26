@@ -1,6 +1,7 @@
 /* 타로첩 — 카드 뽑기: 섞고, 고르고, 한 장씩 뒤집기 (cards.json · 브라우저에서만 동작, 질문·결과는 저장하지 않음)
  * #tarot-app  : /draw/ — 한 장 · 세 장(과거·현재·미래) · 양자택일 · 예아니오, 주제(연애·재물·직장·건강), 공유 링크 #r=모드:주제:카드,카드.r
- * #tarot-mini : 홈 — 부채꼴 일곱 장 중 한 장 */
+ *               /new-year/ 신년(다섯 장), /love/mind/ 속마음·재회(자리마다 따로 쓴 풀이 mind.json)
+ * #tarot-mini : 홈·주제별 목록 — 부채꼴 일곱 장 중 한 장 (data-topic 이 있으면 그 주제로 읽는다) */
 (function () {
   'use strict';
   var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -31,6 +32,14 @@
     var a = list.slice();
     for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
+  }
+  /* 속마음·재회 자리별 풀이 — /love/mind/ 에서만 받는다. slug: [정방향, 역방향] × [지금 마음, 나를 보는 눈, 앞으로, 헤어진 까닭, 다시 만날 길] */
+  function loadMind() {
+    return load().then(function (list) {
+      if (list[0].m) return list;
+      return fetch('/mind.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { list.forEach(function (c) { c.m = j[c.s]; }); return list; });
+    });
   }
   function wait(ms) { return new Promise(function (res) { setTimeout(res, REDUCE ? 0 : ms); }); }
   function frame() { return new Promise(function (res) { requestAnimationFrame(function () { requestAnimationFrame(res); }); }); }
@@ -96,16 +105,24 @@
       three: { n: 3, pos: ['과거 · 원인', '현재 · 상황', '미래 · 흐름'], hint: '마음이 가는 카드 세 장을 차례로 고르세요' },
       choice: { n: 3, pos: ['A를 고르면', 'B를 고르면', '고르기 전에'], hint: 'A, B, 살필 점 순서로 세 장을 고르세요' },   /* 양자택일 (2026-12-26) */
       yesno: { n: 1, pos: ['답을 여는 카드'], hint: '질문을 떠올리며 카드 한 장을 고르세요' },
-      year: { n: 5, pos: ['한 해의 주제', '1~3월', '4~6월', '7~9월', '10~12월'], hint: '새해를 떠올리며 카드 다섯 장을 차례로 고르세요' }   /* /new-year/ 전용 (2026-12-26) */
+      year: { n: 5, pos: ['한 해의 주제', '1~3월', '4~6월', '7~9월', '10~12월'], hint: '새해를 떠올리며 카드 다섯 장을 차례로 고르세요', page: '/new-year/' },   /* /new-year/ 전용 (2026-12-26) */
+      mind: { n: 3, pos: ['지금 마음', '나를 보는 눈', '앞으로'], hint: '그 사람을 떠올리며 세 장을 차례로 고르세요', page: '/love/mind/', m: [0, 1, 2] },   /* /love/mind/ 전용 (2026-12-26) — m 은 mind.json 의 자리 */
+      again: { n: 3, pos: ['헤어진 까닭', '지금 그 사람', '다시 만날 길'], hint: '그 사람을 떠올리며 세 장을 차례로 고르세요', page: '/love/mind/', m: [3, 0, 4] }
     };
     var SPREAD_N = 21;
     var FIXED = root.getAttribute('data-fixed') || '';   /* 뽑는 방식이 하나뿐인 쪽(/new-year/) */
-    var st = { mode: FIXED || 'one', topic: 'all', phase: 'idle', deck: [], picks: [], busy: false, shared: false };
+    var PAIR = root.getAttribute('data-set') === 'mind';   /* /love/mind/ — 속마음·재회 둘 가운데 고른다 */
+    var PAGE = PAIR ? '/love/mind/' : FIXED ? MODES[FIXED].page : '/draw/';
+    var getCards = PAIR ? loadMind : load;
+    function allowed(m) { return MODES.hasOwnProperty(m) && (MODES[m].page || '/draw/') === PAGE; }
+    /* 속마음·재회는 무엇을 골랐는지, 어떤 카드가 나왔는지 통계에 보내지 않는다 */
+    function tk(name, p) { track(name, PAIR ? { mode: 'love3' } : p); }
+    var st = { mode: FIXED || (PAIR ? 'mind' : 'one'), topic: PAIR ? 'love' : 'all', phase: 'idle', deck: [], picks: [], busy: false, shared: false };
     function $(s) { return root.querySelector(s); }
     var modeBtns = root.querySelectorAll('.t-modes button');
     var topicBtns = root.querySelectorAll('.t-topics button');
     var el = { topics: $('.t-topics'), q: $('#t-q'), stage: $('.t-stage'), deck: $('.t-deck'), spread: $('.t-spread'), slots: $('.t-slots'),
-      ab: $('.t-ab'), qbox: $('#t-q').parentNode, status: $('.t-status'), go: $('#t-go'), reads: $('.t-reads'), final: $('.t-final'), note: $('.t-shared') };
+      ab: $('.t-ab'), qbox: $('#t-q') && $('#t-q').parentNode, status: $('.t-status'), go: $('#t-go'), reads: $('.t-reads'), final: $('.t-final'), note: $('.t-shared') };
 
     function setStatus(t) { el.status.textContent = t; }
     function setPhase(p) { st.phase = p; root.setAttribute('data-phase', p); }
@@ -118,7 +135,9 @@
       root.setAttribute('data-mode', m);
       if (el.ab) { el.ab.hidden = m !== 'choice'; el.qbox.hidden = m === 'choice'; }
       modeBtns.forEach(function (b) { var on = b.getAttribute('data-mode') === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-      el.topics.hidden = m === 'yesno';
+      if (el.topics) el.topics.hidden = m === 'yesno';
+      var pl = $('.t-posline');
+      if (pl) pl.innerHTML = MODES[m].pos.map(function (p) { return '<span>' + esc(p) + '</span>'; }).join('');
     }
     function setTopic(t) {
       st.topic = t;
@@ -135,13 +154,13 @@
     function reset(keepMode) {
       if (st.phase === 'done') keep(false);
       setPhase('idle'); st.picks = []; st.deck = []; st.busy = false;
-      if (st.shared) { st.shared = false; el.note.hidden = true; if (location.hash) history.replaceState(null, '', location.pathname + location.search); }
+      if (st.shared) { st.shared = false; el.note.hidden = true; if (location.hash || history.state) history.replaceState(null, '', location.pathname + location.search); }
       el.spread.innerHTML = ''; el.spread.className = 't-spread'; el.slots.hidden = true; el.slots.innerHTML = '';
       el.reads.innerHTML = ''; el.final.innerHTML = ''; el.final.hidden = true;
       el.stage.hidden = false; el.stage.classList.remove('gone');
       el.deck.hidden = false; el.deck.classList.remove('shuffling', 'out');
       el.go.textContent = '카드 섞기'; el.go.className = 'btn big'; el.go.disabled = false;
-      setStatus('질문을 마음에 두고 카드를 섞으세요.');
+      setStatus(PAIR ? '그 사람을 떠올리며 카드를 섞으세요.' : '질문을 마음에 두고 카드를 섞으세요.');
       if (!keepMode) setMode(st.mode);
     }
 
@@ -153,9 +172,9 @@
       reset(true);
       st.busy = true; el.go.disabled = true;
       setStatus('카드를 섞는 중…');
-      track('tarot_shuffle', { mode: st.mode, topic: st.topic });
+      tk('tarot_shuffle', { mode: st.mode, topic: st.topic });
       el.deck.classList.add('shuffling');
-      Promise.all([load(), wait(1250)]).then(function () {
+      Promise.all([getCards(), wait(1250)]).then(function () {
         el.deck.classList.remove('shuffling');
         st.deck = shuffled(cards).slice(0, SPREAD_N).map(function (c) { return { c: c, rev: rnd(3) === 0 }; });
         makeSlots();
@@ -236,7 +255,8 @@
         if (st.picks.every(function (x) { return x.opened; })) done();
       });
     }
-    function readHtml(p, pos) {
+    function readHtml(p, pos, i) {
+      if (PAIR) return mindHtml(p, pos, i);
       var c = p.c, rev = p.rev, t = st.mode === 'yesno' ? 'all' : st.topic;
       var base = '/c/' + c.s + '/';
       var url = t !== 'all' ? base + t + '/' : (rev ? base + 'reversed/' : base);
@@ -256,10 +276,16 @@
       h += '<p class="tr-more"><a href="' + url + '">' + esc(c.n) + (t !== 'all' ? ' · ' + TOPIC[t] + ' 해석' : (rev ? ' 역방향' : '')) + ' 자세히 →</a></p></article>';
       return h;
     }
+    /* 속마음·재회 — 카드의 연애 뜻을 자리에 맞게 따로 쓴 풀이 */
+    function mindHtml(p, pos, i) {
+      var c = p.c, rev = p.rev, url = '/c/' + c.s + '/love/';
+      return '<article class="tread mind"><div class="tr-pos">' + esc(pos) + '</div><p class="tm-say">' + esc(c.m[rev ? 1 : 0][MODES[st.mode].m[i]]) + '</p>' +
+        '<div class="tm-by"><a href="' + url + '">' + esc(c.n) + ' <span class="tr-dir ' + (rev ? 'rv' : 'up') + '">' + (rev ? '역방향' : '정방향') + '</span><i>연애 뜻 →</i></a></div></article>';
+    }
     function renderReads() {
-      var q = st.mode === 'choice' ? '' : (el.q.value || '').trim();
+      var q = st.mode === 'choice' || !el.q ? '' : (el.q.value || '').trim();
       var html = q ? '<div class="t-qecho">질문 · ' + esc(q) + '</div>' : '';
-      st.picks.forEach(function (p, i) { if (p.opened) html += readHtml(p, posOf(i)).replace('class="tread"', 'class="tread p' + i + '"'); });
+      st.picks.forEach(function (p, i) { if (p.opened) html += readHtml(p, posOf(i), i).replace('class="tread', 'class="tread p' + i); });
       el.reads.innerHTML = html;
       el.reads.classList.toggle('ab', st.mode === 'choice');
     }
@@ -267,6 +293,11 @@
     function oneLine() {
       var k = st.picks.map(function (p) { return '‘' + (p.rev ? p.c.kr : p.c.ku)[0] + '’'; }), c = st.picks[0].c;
       if (st.mode === 'three') return '과거엔 ' + k[0] + ', 지금은 ' + k[1] + ', 앞으로는 ' + k[2] + '의 흐름이에요.';
+      if (PAIR) {   /* 카드 낱말(예: 게으름)은 자리와 안 맞을 때가 있어, 무엇에 관한 카드인지로 잇는다 */
+        var g = st.picks.map(function (p) { return { major: '큰 전환', wands: '열정', cups: '감정', swords: '생각과 말', pentacles: '현실' }[p.c.a === 'major' ? 'major' : p.c.su]; });
+        if (g[0] === g[1] && g[1] === g[2]) return '세 장 모두 ‘' + g[0] + '’에 관한 카드예요. 지금은 이 이야기가 가장 커요.';
+        return MODES[st.mode].pos.map(function (p, i) { return p + (p === '앞으로' ? '는' : '은') + ' ‘' + g[i] + '’'; }).join(', ') + ' 쪽 이야기예요.';
+      }
       if (st.mode === 'choice') return 'A는 ' + k[0] + ', B는 ' + k[1] + ' 쪽 이야기예요. 고르기 전에 ' + k[2] + '도 떠올려 보세요.';
       if (st.mode === 'year') return '한 해의 주제는 ' + k[0] + '. 1~3월 ' + k[1] + ', 4~6월 ' + k[2] + ', 7~9월 ' + k[3] + ', 10~12월 ' + k[4] + ' 차례로 흘러가요.';
       if (st.mode === 'yesno') return st.picks[0].rev ? '역방향이라 답이 약해져요. 조건이 붙거나 때가 늦어질 수 있어요.' : c.ynn;
@@ -293,6 +324,14 @@
       return '<div class="tsum"><b>두 길을 나란히 보면</b><p>' + esc(oneLine()) + '</p><p class="sub">' + esc(lean) + '</p><p class="sub">' + esc(dir) + '</p>' +
         '<p class="t-ask">카드를 뒤집기 전, 어느 쪽이 좋게 나오기를 바랐나요? 결정은 그 마음에서 시작해도 괜찮아요.</p></div>';
     }
+    /* 속마음·재회 — 점수를 매기거나 된다·안 된다고 말하지 않는다. 상대가 원하지 않는 연락은 권하지 않는다 */
+    function mindSummary() {
+      var revN = st.picks.filter(function (p) { return p.rev; }).length, notes = [];
+      if (revN >= 2) notes.push('역방향이 ' + revN + '장이에요. 마음이 없다는 뜻이 아니라, 아직 막혀 있거나 말로 나오지 않았다는 뜻으로 읽어요.');
+      if (!revN) notes.push('세 장 모두 정방향이라 카드 뜻이 그대로 드러나는 편이에요.');
+      return '<div class="tsum"><b>세 장을 이어 읽으면</b><p>' + esc(oneLine()) + '</p>' + notes.map(function (x) { return '<p class="sub">' + esc(x) + '</p>'; }).join('') +
+        '<p class="t-ask">' + (st.mode === 'again' ? '상대가 연락을 원하지 않는다고 했다면, 그 뜻을 먼저 지켜 주세요. 다시 만나지 않아도 괜찮은 이야기예요.' : '뒤집기 전에 어떤 마음이기를 바랐나요? 그 사람 마음만큼 내 마음도 들여다봐 주세요.') + '</p></div>';
+    }
     function yearSummary() {
       var up = st.picks.slice(1).filter(function (p) { return !p.rev; }).length;
       return '<div class="tsum"><b>한 해를 이어 읽으면</b><p>' + esc(oneLine()) + '</p>' +
@@ -301,14 +340,14 @@
     function done() {
       setPhase('done');
       setStatus('');
-      el.final.innerHTML = (st.mode === 'three' ? summary() : st.mode === 'choice' ? choiceSummary() : st.mode === 'year' ? yearSummary() : '') +
+      el.final.innerHTML = (st.mode === 'three' ? summary() : st.mode === 'choice' ? choiceSummary() : st.mode === 'year' ? yearSummary() : PAIR ? mindSummary() : '') +
         '<div class="t-acts"><button type="button" class="btn" id="t-share">결과 공유하기</button><button type="button" class="btn ghost" id="t-pic">그림으로 저장</button><button type="button" class="btn ghost" id="t-again">다시 뽑기</button></div>' +
         '<p class="t-toast" role="status" hidden></p>';
       el.final.hidden = false;
       el.go.hidden = true;
       keep(true);
       if (st.back) { st.back = false; return; }   /* 되돌아온 화면은 다시 세지 않는다 */
-      track('tarot_reveal', { mode: st.mode, topic: st.topic, cards: st.picks.map(function (p) { return p.c.s + (p.rev ? '.r' : ''); }).join(',') });
+      tk('tarot_reveal', { mode: st.mode, topic: st.topic, cards: st.picks.map(function (p) { return p.c.s + (p.rev ? '.r' : ''); }).join(',') });
     }
 
     /* 공유 */
@@ -318,7 +357,7 @@
       try { history.replaceState(on ? { tarot: resultUrl().split('#')[1] } : null, ''); } catch (e) { /* 무시 */ }
     }
     function resultUrl() {
-      return location.origin + (st.mode === 'year' ? '/new-year/' : '/draw/') + '#r=' + st.mode + ':' + (st.mode === 'yesno' ? 'all' : st.topic) + ':' +
+      return location.origin + PAGE + '#r=' + st.mode + ':' + (st.mode === 'yesno' ? 'all' : st.topic) + ':' +
         st.picks.map(function (p) { return p.c.s + (p.rev ? '.r' : ''); }).join(',');
     }
     function toast(t) {
@@ -340,9 +379,9 @@
     function share() {
       var url = resultUrl();
       var names = st.picks.map(function (p) { return p.c.n + (p.rev ? '(역)' : ''); }).join(' · ');
-      track('tarot_share', { mode: st.mode });
+      tk('tarot_share', { mode: st.mode });
       if (navigator.share) {
-        navigator.share({ title: '타로첩 카드 뽑기', text: '내가 뽑은 타로 카드: ' + names, url: url }).catch(function () {});
+        navigator.share({ title: PAIR ? picTitle() + ' — 타로첩' : '타로첩 카드 뽑기', text: '내가 뽑은 타로 카드: ' + names, url: url }).catch(function () {});
         return;
       }
       copyText(url).then(function () { toast('결과 링크를 복사했어요.'); }, function () { toast('링크 복사가 막혀 있어요: ' + url); });
@@ -359,7 +398,7 @@
       });
     }
     function drawPic(imgs) {
-      var W = 1080, year = st.mode === 'year', n = st.picks.length, H = year ? 1440 : n === 3 ? 1030 : st.mode === 'yesno' ? 1410 : 1350;
+      var W = 1080, year = st.mode === 'year', n = st.picks.length, H = year ? 1440 : PAIR ? 1110 : n === 3 ? 1030 : st.mode === 'yesno' ? 1410 : 1350;
       var cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = W; cv.height = H;
       function text(s, px, py, size, font, color, max) {   /* 넘치면 글자를 줄인다 */
         var f = function () { x.font = font.replace('$', size); };
@@ -398,20 +437,22 @@
       if (st.mode === 'yesno') { var a = st.picks[0].rev ? 'maybe' : st.picks[0].c.yn; text(YN[a], W / 2, y, 60, '700 $px ' + SERIF, { yes: '#2E7A51', no: '#A3302A', maybe: '#7A5A12' }[a]); y += 80; }
       x.font = '500 36px ' + SANS;
       var word = function (p) { return '‘' + (p.rev ? p.c.kr : p.c.ku)[0] + '’'; };
-      (year ? ['한 해의 주제 ' + word(st.picks[0]), st.picks.slice(1).map(word).join(' → ')] : wrapLines(oneLine(), W - 200).slice(0, 3)).forEach(function (s, i2) { text(s, W / 2, y + i2 * 54, 36, '500 $px ' + SANS, '#40372B', W - 120); });
+      (year ? ['한 해의 주제 ' + word(st.picks[0]), st.picks.slice(1).map(word).join(' → ')] : wrapLines(PAIR ? lastSay() : oneLine(), W - 200).slice(0, 3)).forEach(function (s, i2) { text(s, W / 2, y + i2 * 54, 36, '500 $px ' + SANS, '#40372B', W - 120); });
       text('타로첩 · tarot.sajucheop.com', W / 2, H - 72, 28, '500 $px ' + SANS, '#6E6455');
       return cv;
     }
+    /* 속마음·재회 그림에는 셋째 자리(앞으로·다시 만날 길) 풀이를 넣는다 */
+    function lastSay() { var p = st.picks[2], m = MODES[st.mode]; return m.pos[2] + ' — ' + p.c.m[p.rev ? 1 : 0][m.m[2]]; }
     function picTitle() {
-      var t = st.mode === 'year' ? (root.getAttribute('data-year') || '') + '년 신년 타로' : { one: '한 장 타로', three: '세 장 타로', choice: '양자택일 타로', yesno: '예·아니오 타로' }[st.mode];
-      return t + (st.mode !== 'yesno' && st.topic !== 'all' ? ' · ' + TOPIC[st.topic] : '');
+      var t = st.mode === 'year' ? (root.getAttribute('data-year') || '') + '년 신년 타로' : { one: '한 장 타로', three: '세 장 타로', choice: '양자택일 타로', yesno: '예·아니오 타로', mind: '속마음 타로', again: '재회 타로' }[st.mode];
+      return t + (st.mode !== 'yesno' && !PAIR && st.topic !== 'all' ? ' · ' + TOPIC[st.topic] : '');
     }
     function dropPic() { var o = el.final.querySelector('.t-pic'); if (o) o.remove(); }
     function makePic(btn) {
       if (el.final.querySelector('.t-pic')) { dropPic(); return; }
       if (btn.disabled) return;
       btn.disabled = true;
-      var topic = st.topic, words = picTitle() + oneLine() + '→정역방향한해의주제를고르면전에과거원인현재상황미래흐름나카드답을여는예아니오보류' + st.picks.map(function (p) { return p.c.n + p.c.r; }).join('');
+      var topic = st.topic, words = picTitle() + (PAIR ? lastSay() : oneLine()) + '→정역방향한해의주제를고르면전에과거원인현재상황미래흐름나카드답을여는예아니오보류' + MODES[st.mode].pos.join('') + st.picks.map(function (p) { return p.c.n + p.c.r; }).join('');
       var fonts = document.fonts && document.fonts.load ? Promise.all(['600 20px "Noto Serif KR"', '700 20px "Noto Serif KR"', '500 20px "Noto Sans KR"'].map(function (f) { return document.fonts.load(f, words); })).catch(function () {}) : Promise.resolve();
       fonts = Promise.race([fonts, new Promise(function (res) { setTimeout(res, 3000); })]);
       Promise.all([Promise.all(st.picks.map(function (p) { return glyphImg(p.c); })), fonts]).then(function (r) {
@@ -422,30 +463,30 @@
         d.className = 't-pic'; img.src = cv.toDataURL('image/png'); img.width = cv.width; img.height = cv.height;
         img.alt = title + ': ' + st.picks.map(function (p) { return p.c.n + (p.rev ? ' 역방향' : ' 정방향'); }).join(', ');
         row.className = 't-acts'; a.className = 'btn'; a.href = img.src; a.download = name; a.textContent = '저장'; row.appendChild(a);
-        note.className = 'sub'; note.textContent = '적은 글은 그림에 들어가지 않아요. 저장이 안 되면 그림을 길게 눌러 주세요.';
-        a.addEventListener('click', function () { track('tarot_pic_save', { mode: st.mode }); });
+        note.className = 'sub'; note.textContent = (PAIR ? '' : '적은 글은 그림에 들어가지 않아요. ') + '저장이 안 되면 그림을 길게 눌러 주세요.';
+        a.addEventListener('click', function () { tk('tarot_pic_save', { mode: st.mode }); });
         cv.toBlob(function (bl) {
           var f = null; try { f = bl && new File([bl], name, { type: 'image/png' }); } catch (e) { /* 옛 브라우저 */ }
           if (!f || !navigator.canShare || !navigator.canShare({ files: [f] })) return;
           var s = document.createElement('button'); s.type = 'button'; s.className = 'btn ghost'; s.textContent = '보내기'; row.appendChild(s);
-          s.addEventListener('click', function () { navigator.share({ files: [f], title: title }).then(function () { track('tarot_pic_share', { mode: st.mode }); }).catch(function () { /* 닫음 */ }); });
+          s.addEventListener('click', function () { navigator.share({ files: [f], title: title }).then(function () { tk('tarot_pic_share', { mode: st.mode }); }).catch(function () { /* 닫음 */ }); });
         }, 'image/png');
         d.appendChild(img); d.appendChild(row); d.appendChild(note); el.final.appendChild(d);
         d.scrollIntoView({ behavior: REDUCE ? 'auto' : 'smooth', block: 'nearest' });
-        track('tarot_pic', { mode: st.mode });
+        tk('tarot_pic', { mode: st.mode });
       }).catch(function () { btn.disabled = false; toast('그림을 만들지 못했어요. 다시 눌러 주세요.'); });
     }
 
     /* 공유받은 결과 열기 — #r=모드:주제:카드,카드.r */
     function openShared() {
-      var mine = !location.hash && history.state && history.state.tarot;
+      var mine = !location.hash && history.state && history.state.tarot, got = mine && history.state.got;   /* got — /love/mind/ 가 통계보다 먼저 주소에서 떼어 둔 공유 결과 */
       var m = /^#r=([a-z]+):([a-z]+):([a-z0-9.,-]+)$/.exec(mine ? '#' + mine : location.hash);
-      if (!m || !MODES[m[1]] || !TOPIC[m[2]] || (m[1] === 'year' ? FIXED !== 'year' : FIXED)) return Promise.resolve(false);
-      return load().then(function () {
+      if (!m || !allowed(m[1]) || !TOPIC.hasOwnProperty(m[2]) || (PAIR && m[2] !== 'love')) return Promise.resolve(false);
+      return getCards().then(function () {
         var list = m[3].split(',').map(function (x) { var rev = /\.r$/.test(x), s = x.replace(/\.r$/, ''); return bySlug[s] ? { c: bySlug[s], rev: rev, opened: true } : null; });
         if (list.length !== MODES[m[1]].n || list.some(function (x) { return !x; })) return false;
         setMode(m[1]); setTopic(m[2]);
-        st.picks = list; setPhase('revealing'); st.shared = !mine; st.back = !!mine;
+        st.picks = list; setPhase('revealing'); st.shared = !mine || !!got; st.back = !!mine;
         makeSlots();
         el.slots.querySelectorAll('.tslot').forEach(function (slot, i) {
           var box = slot.querySelector('.tslot-box');
@@ -509,19 +550,19 @@
         if (e.target === f[0]) f[1].focus(); else if (st.phase === 'idle') { e.target.blur(); shuffleAndDeal(); }
       });
     }
-    el.q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (st.phase === 'idle') shuffleAndDeal(); } });
+    if (el.q) el.q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (st.phase === 'idle') shuffleAndDeal(); } });
 
     var qs = new URLSearchParams(location.search), qm = qs.get('mode'), qt = qs.get('topic');
-    setMode(FIXED || (MODES.hasOwnProperty(qm) && qm !== 'year' ? qm : 'one'));
-    setTopic(!FIXED && qm !== 'yesno' && TOPIC.hasOwnProperty(qt) ? qt : 'all');   /* 첫 화면의 '이런 게 궁금할 때' */
+    setMode(PAIR ? (window.__tm === 'again' ? 'again' : 'mind') : FIXED || (allowed(qm) ? qm : 'one'));
+    setTopic(PAIR ? 'love' : !FIXED && qm !== 'yesno' && TOPIC.hasOwnProperty(qt) ? qt : 'all');   /* 첫 화면의 '이런 게 궁금할 때' */
     root.classList.add('ready');
-    openShared().then(function (shown) { if (!shown) { reset(true); load().catch(function () {}); } });
+    openShared().then(function (shown) { if (!shown) { reset(true); getCards().catch(function () {}); } }).catch(function () { reset(true); });
   }
 
   /* ================= 홈: 일곱 장 중 한 장 ================= */
   function Mini(root) {
     var fan = root.querySelector('.tm-fan'), res = root.querySelector('.tm-res');
-    var busy = false;
+    var busy = false, topic = root.getAttribute('data-topic') || '';
     function prefetch() { load().catch(function () {}); }
     root.addEventListener('pointerenter', prefetch, { once: true });
     root.addEventListener('focusin', prefetch, { once: true });
@@ -535,16 +576,16 @@
         fan.classList.add('chosen');
         b.classList.add('me');
         putFront(b, p);
-        track('tarot_mini_pick', { card: p.c.s + (p.rev ? '.r' : '') });
+        if (!topic) track('tarot_mini_pick', { card: p.c.s + (p.rev ? '.r' : '') });
         return wait(420).then(function () {
           b.classList.add('open');
           b.setAttribute('aria-label', p.c.n + (p.rev ? ' 역방향' : ' 정방향'));
           return wait(500);
         }).then(function () {
-          var c = p.c, url = '/c/' + c.s + '/' + (p.rev ? 'reversed/' : '');
+          var c = p.c, url = '/c/' + c.s + '/' + (topic ? topic + '/' : p.rev ? 'reversed/' : ''), say = topic ? c.t[topic][p.rev ? 1 : 0] : p.rev ? c.rv : c.up;
           res.innerHTML = '<div class="tm-card"><h3><a href="' + url + '">' + esc(c.n) + '</a> <span class="tr-dir ' + (p.rev ? 'rv' : 'up') + '">' + (p.rev ? '역방향' : '정방향') + '</span></h3>' +
-            '<div class="kw ' + (p.rev ? 'rv' : 'up') + '">' + kws(c, p.rev) + '</div><p>' + esc(p.rev ? c.rv : c.up) + '</p><div class="advice">' + esc(c.ad) + '</div>' +
-            '<div class="t-acts"><a class="btn" href="' + url + '">' + esc(c.n) + ' 자세히</a><a class="btn ghost" href="/draw/?mode=three">세 장 뽑기</a><button type="button" class="btn ghost" id="tm-again">다시 고르기</button></div></div>';
+            '<div class="kw ' + (p.rev ? 'rv' : 'up') + '">' + kws(c, p.rev) + '</div><p>' + esc(say) + '</p><div class="advice">' + esc(c.ad) + '</div>' +
+            '<div class="t-acts"><a class="btn" href="' + url + '">' + esc(c.n) + ' 자세히</a><a class="btn ghost" href="/draw/?mode=three' + (topic ? '&amp;topic=' + topic : '') + '">세 장 뽑기</a><button type="button" class="btn ghost" id="tm-again">다시 고르기</button></div></div>';
           res.hidden = false;
           busy = false;
         });

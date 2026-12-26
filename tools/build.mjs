@@ -4,6 +4,7 @@
  *  /c/{slug}/{love|money|work|health}/  주제별 페이지
  *  /c/  /major/  /wands/ /cups/ /swords/ /pentacles/   목록
  *  /love/ /money/ /work/ /health/  주제 허브    /yesno/ 예·아니오 표
+ *  /love/mind/ 속마음·재회 타로(자리별 풀이 data/cards/mind-*.mjs → mind.json)
  *  /daily/ 오늘의 카드(매일 재빌드)   /draw/ 카드 뽑기   /spreads/ 배열법   /guide/ 타로 기초
  *  index.json 검색 색인, cards.json 뽑기용 데이터, sitemap.xml
  * 사용: node tools/build.mjs */
@@ -11,6 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CARDS, SUITS, RANK_MEANING } from '../data/cards/index.mjs';
+import MIND_1 from '../data/cards/mind-1.mjs';
+import MIND_2 from '../data/cards/mind-2.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist');
@@ -60,6 +63,8 @@ const rankLabel = (c) => c.arcana === 'major' ? ROMAN[c.no] : RANK_MEANING[c.ran
 const groupOf = (c) => c.arcana === 'major' ? '메이저 아르카나' : SUITS[c.suit].ko;
 const groupUrl = (c) => c.arcana === 'major' ? '/major/' : `/${c.suit}/`;
 
+const MIND = { ...MIND_1, ...MIND_2 };
+
 /* ---------- 데이터 검증 ---------- */
 {
   if (CARDS.length !== 78) throw new Error('카드 수 ' + CARDS.length + ' (78 필요)');
@@ -72,6 +77,13 @@ const groupUrl = (c) => c.arcana === 'major' ? '/major/' : `/${c.suit}/`;
     if (!YESNO[c.yesno]) throw new Error(`${c.slug}: yesno 값 ${c.yesno}`);
     if (c.up.length < 180 || c.rev.length < 140) throw new Error(`${c.slug}: 본문이 짧음`);
     if (c.arcana === 'minor' && (!SUITS[c.suit] || !RANK_MEANING[c.rank])) throw new Error(`${c.slug}: suit/rank`);
+  }
+  const said = new Set();   /* 속마음·재회 풀이 — 78장 × 정·역 × 다섯 자리, 같은 문장 없음 */
+  if (Object.keys(MIND).length !== 78) throw new Error('mind 카드 수 ' + Object.keys(MIND).length);
+  for (const c of CARDS) {
+    const m = MIND[c.slug];
+    if (!m || m.length !== 2 || m.some((x) => x.length !== 5)) throw new Error(c.slug + ': mind 풀이 모양');
+    for (const s of m.flat()) { if (said.has(s) || s.length < 12) throw new Error(c.slug + ': mind 문장 ' + s); said.add(s); }
   }
   for (const c of CARDS) for (const r of c.related || []) if (!bySlug[r]) console.warn(`  · 관련 카드 없음: ${c.slug} → ${r}`);
   const majors = CARDS.filter((c) => c.arcana === 'major');
@@ -101,6 +113,16 @@ function cardSvg(c, cls) {
 /* 카드 뒷면 — src/js/draw.js 의 BACK 과 같은 모양 (격자는 CSS, 낙관·별·달은 id 없는 SVG) */
 const BACK = '<span class="tb"><svg viewBox="0 0 200 320" aria-hidden="true" focusable="false"><circle cx="100" cy="160" r="50" fill="#211C15" stroke="#D9C9A3" stroke-width="2"/><circle cx="100" cy="160" r="42" fill="none" stroke="#8C7A55" stroke-width="1"/><rect x="78" y="138" width="44" height="44" rx="7" fill="#B8382D"/><text x="100" y="171" text-anchor="middle" font-family="\'Noto Serif KR\', serif" font-size="29" font-weight="700" fill="#F6F1E8">占</text><path d="M100 44 L104.7 55.5 116 56.6 107.5 64.2 110 75.3 100 69.5 90 75.3 92.5 64.2 84 56.6 95.3 55.5Z" fill="#D9C9A3"/><path d="M100 252 A16 16 0 0 0 100 284 A20 20 0 0 1 100 252 Z" fill="#D9C9A3"/></svg></span>';
 const cardInner = () => `<span class="tflip"><span class="tface tbk">${BACK}</span><span class="tface tfr"></span></span>`;
+/* 엎어 둔 일곱 장 중 한 장 — 홈과 주제별 목록 맨 위. topic 이 있으면 그 주제로 읽는다 */
+const miniBox = (h, sub, topic) => `<section class="tmini" id="tarot-mini"${topic ? ` data-topic="${topic}"` : ''} aria-labelledby="tmini-h">
+  <h2 id="tmini-h">${h}</h2>
+  <p class="sub">${sub}</p>
+  <div class="tm-fan" role="group" aria-label="엎어 둔 카드 일곱 장">${[-3, -2, -1, 0, 1, 2, 3].map((k) => `<button type="button" class="tcard" data-k="${k}" style="--k:${k}" aria-label="엎어 둔 카드 ${k + 4}번">${cardInner()}</button>`).join('')}</div>
+  <div class="tm-res" hidden></div>
+</section>`;
+/* 속마음·재회로 가는 두 칸 — # 뒤는 서버로 가지 않고, /love/mind/ 가 읽자마자 주소에서 지운다 */
+const mindDoors = () => `<a href="/love/mind/"><b>그 사람 속마음은?</b><span>속마음 타로 · 세 장</span></a><a href="/love/mind/#again"><b>다시 만날 수 있을까?</b><span>재회 타로 · 세 장</span></a>`;
+const DRAW_JS = '<script src="/js/draw.js" defer></script>';
 const seal = (ch, size) => `<svg width="${size}" height="${size}" viewBox="0 0 30 30" aria-hidden="true"><rect x="1.5" y="1.5" width="27" height="27" rx="5" fill="#B8382D"/><text x="15" y="20.5" text-anchor="middle" font-family="'Noto Serif KR', serif" font-size="15" font-weight="700" fill="#F6F1E8">${ch}</text></svg>`;
 
 /* ---------- 오늘의 카드 ---------- */
@@ -124,7 +146,7 @@ function shell(o) {
   return `<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8">${o.preGA ? '\n' + o.preGA : ''}
 ${GA}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="max-image-preview:large">${gNo(o.url) ? '\n<meta name="googlebot" content="noindex, follow">' : ''}
@@ -165,7 +187,7 @@ ${o.body}
 ${NSHOP(o.url) ? '<div class="nshop" data-nshop hidden></div>' : ''}
 <footer class="foot2">
   <p class="flabel">카드 찾아보기</p>
-  <nav class="fgrid" aria-label="카드 찾아보기"><a href="/new-year/">${NEW_YEAR}년 신년 타로</a><a href="/major/">메이저 22장</a><a href="/c/">78장 전체</a><a href="/yesno/">예·아니오</a><a href="/draw/">카드 뽑기</a><a href="/daily/">오늘의 카드</a><a href="/guide/">타로 기초</a></nav>
+  <nav class="fgrid" aria-label="카드 찾아보기"><a href="/new-year/">${NEW_YEAR}년 신년 타로</a><a href="/love/mind/">속마음·재회 타로</a><a href="/major/">메이저 22장</a><a href="/c/">78장 전체</a><a href="/yesno/">예·아니오</a><a href="/draw/">카드 뽑기</a><a href="/daily/">오늘의 카드</a><a href="/guide/">타로 기초</a></nav>
   <div class="frow2"><nav><a href="/about/">소개</a><a href="/terms/">이용약관</a><a href="/privacy/">개인정보</a></nav><span>© 타로첩 · <a href="${SAJU}/">사주첩</a> · <a href="https://bodyzip.com/">바디집</a> 자매 사이트</span></div>
   <p class="fnote">타로 해석은 라이더 웨이트 전통을 바탕으로 한 참고용 콘텐츠입니다. 카드는 정해진 미래가 아니라 지금의 상황을 비추는 거울이며, 중요한 결정의 근거로 삼지 마세요.</p>
 </footer>
@@ -348,16 +370,58 @@ TOPICS.forEach((tp) => {
     work: '직장·학업 질문에서는 완드가 추진과 경쟁, 펜타클이 성과와 안정, 소드가 전략과 갈등, 컵이 직장 내 관계를 말합니다. 메이저는 커리어의 전환점입니다. 카드를 누르면 직장 정방향·역방향 해석으로 이어집니다.',
     health: '건강 질문에서 타로는 진단 도구가 아닙니다. 몸과 마음의 상태를 비추는 참고로만 읽고, 실제 증상은 반드시 의료진과 상의하세요. 카드를 누르면 건강 정방향·역방향 해석으로 이어집니다.'
   };
+  /* 2026-12-26 글과 목록만 있던 첫 화면에 바로 해 볼 것을 먼저 — 설명은 목록 앞으로 */
+  const TOP = {
+    love: `<div class="hubs doors">${mindDoors()}<a href="/draw/?mode=three&amp;topic=love"><b>우리 사이, 어떻게 될까?</b><span>과거·현재·미래 · 세 장</span></a><a href="/draw/?mode=yesno"><b>그 사람에게 연락이 올까?</b><span>예·아니오 · 한 장</span></a></div>`,
+    money: miniBox('요즘 내 돈 흐름은?', '돈 생각을 하며 끌리는 카드를 눌러 보세요.', 'money'),
+    work: miniBox('내 일, 지금 어떤 때일까?', '일이나 공부를 떠올리며 끌리는 카드를 눌러 보세요.', 'work'),
+    health: miniBox('오늘 내 몸과 마음에 한 장', '아픈 데가 있다면 카드 말고 병원에서 확인하세요.', 'health')
+  };
   const body = `
 <div class="overline">타로첩 · 주제별</div>
 <h1>${tp.title} 타로 카드 의미 — 78장 한눈에</h1>
-<p class="lead">${esc(INTRO[tp.key])}</p>
-<section><h2>${tp.title} 질문에 자주 나오는 카드</h2>${grid(TOPIC_PICK[tp.key])}</section>
+${TOP[tp.key]}
+<section><h2>${tp.title} 질문에 자주 나오는 카드</h2><p>${esc(INTRO[tp.key])}</p>${grid(TOPIC_PICK[tp.key])}</section>
 <section><h2>메이저 아르카나 22장</h2>${rows(CARDS.filter((c) => c.arcana === 'major'))}</section>
 ${Object.values(SUITS).map((s) => `<section><h2>${s.ko} 14장</h2>${rows(CARDS.filter((c) => c.suit === s.slug))}</section>`).join('\n')}
 <p class="callout">${TOPICS.filter((x) => x !== tp).map((x) => `<a href="/${x.key}/">${x.title}</a>`).join(' · ')} · <a href="/yesno/">예·아니오 표</a></p>`;
-  add(url, shell({ url, title: `${tp.title} 타로 카드 의미 — 78장 정방향·역방향 ${tp.ko} 해석`, desc: `타로 78장의 ${tp.title} 해석을 한 페이지에. ${tp.desc} 질문에 카드가 나왔을 때 정방향과 역방향이 뜻하는 것.`, body, jsonld: crumbs([{ name: '타로첩', url: '/' }, { name: tp.title, url }]) }));
+  add(url, shell({ url, title: `${tp.title} 타로 카드 의미 — 78장 정방향·역방향 ${tp.ko} 해석`, desc: `타로 78장의 ${tp.title} 해석을 한 페이지에. ${tp.desc} 질문에 카드가 나왔을 때 정방향과 역방향이 뜻하는 것.`, body, jsonld: crumbs([{ name: '타로첩', url: '/' }, { name: tp.title, url }]), extraScript: tp.key === 'love' ? '' : DRAW_JS }));
 });
+
+/* ---------- 속마음 · 재회 타로 (/love/mind/, 2026-12-26) ---------- */
+{
+  const url = '/love/mind/';
+  /* 공유 링크의 # 뒤(뽑은 카드)와 재회 표시를 통계 코드보다 먼저 읽고 주소에서 뗀다 */
+  const preGA = `<script>(function(h){try{if(h==='#again')window.__tm='again';else if(/^#r=/.test(h))history.replaceState({tarot:h.slice(1),got:1},'',location.pathname);if(h==='#again')history.replaceState(null,'',location.pathname);}catch(e){}})(location.hash)</script>`;
+  const peek = (list, k) => `<ul class="mpeek">${list.map((s) => { const c = bySlug[s]; return `<li><a href="${cUrl(c)}love/"><b>${esc(c.name)}</b><span>${esc(MIND[s][0][k])}</span></a></li>`; }).join('')}</ul>`;
+  const body = `
+<div class="overline"><a href="/love/">연애·관계 타로</a></div>
+<h1>속마음 타로 · 재회 타로</h1>
+<p class="lead">그 사람을 떠올리고 세 장을 골라 보세요.</p>
+<div class="tapp" id="tarot-app" data-set="mind">
+  <div class="t-ctrl">
+    <div class="t-modes t-pair" role="group" aria-label="무엇이 궁금한가요"><button type="button" data-mode="mind" class="on" aria-pressed="true"><b>속마음</b><span>지금 어떤 마음일까</span></button><button type="button" data-mode="again" aria-pressed="false"><b>재회</b><span>다시 만날 수 있을까</span></button></div>
+    <p class="t-posline" aria-label="카드 자리"><span>지금 마음</span><span>나를 보는 눈</span><span>앞으로</span></p>
+  </div>
+  <div class="t-shared" hidden><b>공유받은 결과예요.</b> 나도 직접 골라 보세요. <button type="button" class="btn ghost" id="t-fresh">나도 뽑기</button></div>
+  <div class="t-slots" hidden></div>
+  <div class="t-stage">
+    <div class="t-deck" aria-hidden="true">${Array.from({ length: 5 }, () => `<span class="tdk">${BACK}</span>`).join('')}</div>
+    <div class="t-spread" role="group" aria-label="엎어 둔 카드"></div>
+  </div>
+  <p class="t-status" aria-live="polite">그 사람을 떠올리며 카드를 섞으세요.</p>
+  <div class="t-go"><button type="button" class="btn big" id="t-go">카드 섞기</button></div>
+  <div class="t-reads"></div>
+  <div class="t-final" hidden></div>
+  <noscript><p class="sub">카드 뽑기는 자바스크립트가 켜져 있어야 해요. <a href="/love/">연애 카드 78장</a>은 그냥 볼 수 있어요.</p></noscript>
+</div>
+<section><h2>이렇게 읽어요</h2><ul class="meta"><li><b>속마음</b> 카드가 그 사람 마음을 알아맞히지는 못해요. 내가 느끼고 있던 것을 꺼내 보는 거울로 봐 주세요.</li><li><b>재회</b> 된다, 안 된다를 정해 주지 않아요. 무엇이 어긋났고 무엇이 달라져야 하는지를 봐요.</li><li><b>역방향</b> 나쁜 카드가 아니에요. 막혀 있거나 아직 말하지 못한 마음으로 읽어요.</li></ul></section>
+<section><h2>‘지금 마음’ 자리에 나오면</h2>${peek(['the-lovers', 'cups-2', 'the-hermit', 'the-moon', 'cups-page', 'swords-2'], 0)}</section>
+<section><h2>‘다시 만날 길’ 자리에 나오면</h2>${peek(['cups-6', 'judgement', 'wheel-of-fortune', 'temperance', 'death', 'swords-4'], 4)}<p class="sub"><a href="/love/">연애 카드 78장 뜻 모두 보기 →</a></p></section>
+<section class="draw-cta"><h2>다른 게 궁금하다면</h2><a class="btn ghost" href="/draw/?mode=yesno">예·아니오 한 장</a> <a class="btn ghost" href="/draw/?mode=three&amp;topic=love">연애 세 장</a> <a class="btn ghost" href="/new-year/">${NEW_YEAR}년 신년 타로</a></section>
+<p class="note">뽑기는 이 화면에서만 이루어져요. 무엇을 골랐는지, 어떤 카드가 나왔는지 저장하거나 통계로 보내지 않아요. 공유할 때만 뽑은 카드가 링크에 담겨요. 재미로 보는 풀이예요.</p>`;
+  add(url, shell({ url, noSearch: true, preGA, title: '속마음 타로·재회 타로 — 세 장으로 보는 그 사람 마음 (무료)', desc: '그 사람의 지금 마음, 나를 보는 눈, 앞으로의 흐름을 타로 세 장으로 뽑아 보세요. 재회 타로는 헤어진 까닭, 지금 그 사람, 다시 만날 길을 봐요. 무료, 가입 없음.', body, jsonld: [crumbs([{ name: '타로첩', url: '/' }, { name: '연애·관계', url: '/love/' }, { name: '속마음·재회 타로', url }]), { '@context': 'https://schema.org', '@type': 'WebApplication', name: '속마음·재회 타로', url: SITE + url, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' } }], extraScript: DRAW_JS }));
+}
 
 /* ---------- 예·아니오 ---------- */
 {
@@ -368,6 +432,7 @@ ${Object.values(SUITS).map((s) => `<section><h2>${s.ko} 14장</h2>${rows(CARDS.f
   const body = `
 <div class="overline">타로첩</div>
 <h1>타로 예·아니오 — 78장 카드별 판단표</h1>
+<p class="t-top"><a class="btn big" href="/draw/?mode=yesno">지금 한 장 뽑기</a></p>
 <p class="lead">"될까요, 안 될까요?"에 한 장으로 답을 얻는 방법입니다. 질문을 예/아니오로 답할 수 있게 다듬고, 한 장을 뽑아 아래 표에서 찾으세요. 정방향이면 표의 답을, 역방향이면 대개 그 답이 약해지거나 뒤집힙니다. 78장 가운데 예 ${counts.yes}장, 아니오 ${counts.no}장, 보류 ${counts.maybe}장입니다.</p>
 <section><h2>읽는 법</h2><ul class="meta"><li><b>예</b>: 흐름이 질문을 밀어줍니다. 다만 카드의 조건(노력·시간·균형)을 함께 읽으세요.</li><li><b>아니오</b>: 지금 방식으로는 어렵다는 뜻입니다. 카드가 말하는 이유를 바꾸면 답도 바뀝니다.</li><li><b>보류</b>: 아직 정해지지 않았거나 내 선택에 달려 있습니다. 정보가 더 필요하거나 결정을 미루라는 뜻입니다.</li></ul></section>
 ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable"><thead><tr><th>카드</th><th>답</th><th>이렇게 읽어요</th></tr></thead><tbody>${list.map((c) => `<tr><td><a href="${cUrl(c)}">${esc(c.name)}</a></td><td><span class="yn-chip ${YESNO[c.yesno].cls}">${YESNO[c.yesno].ko}</span></td><td>${esc(c.yesnoNote)}</td></tr>`).join('')}</tbody></table></section>`).join('\n')}
@@ -408,7 +473,7 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
 <p class="lead">질문을 마음에 두고 카드를 섞은 뒤, 엎어 놓은 스물한 장 가운데 마음이 가는 카드를 직접 고르세요. 고른 카드를 한 장씩 뒤집으면 정방향·역방향 의미와 주제별 해석이 이어집니다.</p>
 <div class="tapp" id="tarot-app">
   <div class="t-ctrl">
-    <div class="t-modes" role="group" aria-label="뽑는 방식"><button type="button" data-mode="one" class="on" aria-pressed="true">한 장</button><button type="button" data-mode="three" aria-pressed="false">세 장 · 과거·현재·미래</button><button type="button" data-mode="choice" aria-pressed="false">양자택일 · A냐 B냐</button><button type="button" data-mode="yesno" aria-pressed="false">예·아니오</button></div>
+    <div class="t-modes" role="group" aria-label="뽑는 방식"><button type="button" data-mode="one" class="on" aria-pressed="true">한 장</button><button type="button" data-mode="three" aria-pressed="false">세 장 · 과거·현재·미래</button><button type="button" data-mode="choice" aria-pressed="false">양자택일 · A냐 B냐</button><button type="button" data-mode="yesno" aria-pressed="false">예·아니오</button><a href="/love/mind/">속마음 · 재회 →</a></div>
     <div class="t-topics" role="group" aria-label="무엇에 대해"><span>주제</span>${[['all', '전체'], ['love', '연애'], ['money', '재물'], ['work', '직장'], ['health', '건강']].map(([k, v], i) => `<button type="button" data-topic="${k}"${i ? '' : ' class="on"'} aria-pressed="${i ? 'false' : 'true'}">${v}</button>`).join('')}</div>
     <div class="t-ex" role="group" aria-label="질문 예시"><span>이런 질문은 어때요?</span>${[['오늘 어떤 하루일까?', 'one', 'all'], ['그 사람에게 연락이 올까?', 'yesno', 'all'], ['우리 사이는 어떻게 흘러갈까?', 'three', 'love'], ['남을까, 옮길까?', 'choice', 'work', '남는다|옮긴다'], ['이번 달 돈 흐름은?', 'three', 'money']].map(([q, m, t, ab]) => `<button type="button" data-m="${m}" data-t="${t}"${ab ? ` data-ab="${ab}"` : ''}>${q}</button>`).join('')}</div>
     <div class="t-ab" role="group" aria-label="고민하는 두 가지" hidden><label class="t-q"><span>A (선택)</span><input type="text" maxlength="20" placeholder="예: 남는다" autocomplete="off"></label><label class="t-q"><span>B (선택)</span><input type="text" maxlength="20" placeholder="예: 옮긴다" autocomplete="off"></label><p class="sub">적은 말은 이 화면에서만 쓰고, 저장하거나 링크·그림에 넣지 않아요.</p></div>
@@ -471,7 +536,7 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
 <section><h2>원카드 — 하루 한 장</h2><p>질문 하나에 한 장. 가장 단순하고 가장 자주 쓰는 방법입니다. 아침에 뽑아 하루의 결로 삼거나, 결정을 앞두고 조언을 청할 때 씁니다. 카드의 정·역방향 의미를 그대로 읽고, 주제(연애·재물·직장·건강)가 있으면 그 해석을 봅니다. <a href="/daily/">오늘의 카드</a>가 이 방식입니다.</p></section>
 <section><h2>쓰리카드 — 과거·현재·미래</h2><p>왼쪽부터 세 장을 놓습니다. 첫 장은 지금 상황의 원인이나 지나온 흐름, 둘째 장은 현재 상황의 핵심, 셋째 장은 이대로 갈 때의 흐름입니다. 같은 세 자리를 "상황·장애·조언"이나 "나·상대·관계"로 바꿔 읽어도 됩니다. 세 장을 따로 읽지 말고 한 문장의 이야기로 이어 보세요. 소드 3(상처) → 소드 4(휴식) → 별(희망)이면 "상처 뒤 쉬어 가면 회복된다"는 식입니다.</p></section>
 <section><h2>켈틱 크로스 — 열 장으로 보는 전체</h2><p>가장 유명한 큰 배열입니다. 1 현재 상황, 2 가로놓인 장애(또는 도움), 3 뿌리(무의식·원인), 4 지나간 과거, 5 의식·목표(머리 위), 6 다가오는 가까운 미래, 7 나 자신의 태도, 8 주변 환경과 사람, 9 희망과 두려움, 10 최종 흐름. 열 장을 다 읽으려면 메이저·마이너의 비율, 수트의 분포, 반복되는 숫자를 먼저 보고 세부로 들어가세요. 익숙해지기 전에는 세 장이 낫습니다.</p></section>
-<section><h2>관계 배열 — 나·상대·사이</h2><p>세 장을 나, 상대, 두 사람 사이로 놓습니다. 연애 질문에 잘 맞고, 상대 자리의 카드는 상대의 마음이 아니라 "관계 안에서 상대가 보이는 결"로 읽는 것이 안전합니다. <a href="/love/">연애 카드 78장</a>과 함께 보세요.</p></section>
+<section><h2>관계 배열 — 나·상대·사이</h2><p>세 장을 나, 상대, 두 사람 사이로 놓습니다. 연애 질문에 잘 맞고, 상대 자리의 카드는 상대의 마음이 아니라 "관계 안에서 상대가 보이는 결"로 읽는 것이 안전합니다. <a href="/love/">연애 카드 78장</a>과 함께 보세요. 자리마다 풀이가 따로 있는 <a href="/love/mind/">속마음·재회 타로</a>도 세 장으로 봅니다.</p></section>
 <section><h2>양자택일 — A와 B를 나란히</h2><p>둘 중 하나를 고민할 때 첫 장은 A를 골랐을 때, 둘째 장은 B를 골랐을 때, 셋째 장은 고르기 전에 살필 점으로 놓습니다. 어느 카드가 더 좋은지 겨루기보다, 두 길에서 내가 무엇을 겪게 될지 견주어 보는 배열입니다. <a href="/draw/?mode=choice">양자택일 뽑기</a></p></section>
 <section><h2>몇 가지 원칙</h2><ul class="meta"><li><b>질문을 먼저</b>: 막연한 질문은 막연한 답을 냅니다. "그 사람이 나를 좋아할까?"보다 "이 관계에서 내가 볼 것은?"이 더 쓸모 있습니다.</li><li><b>같은 질문을 반복해서 뽑지 않기</b>: 답이 마음에 안 들어 다시 뽑으면 카드는 거울 노릇을 멈춥니다.</li><li><b>역방향은 선택</b>: 처음엔 정방향만 읽어도 됩니다. 익숙해지면 역방향을 섞으세요.</li><li><b>결정은 내 것</b>: 카드는 상황을 비추지 결정을 대신하지 않습니다.</li></ul></section>
 <section class="draw-cta"><h2>바로 뽑기</h2><a class="btn" href="/draw/">한 장 · 세 장 뽑기</a> <a class="btn ghost" href="/guide/">타로 기초</a></section>`;
@@ -502,13 +567,8 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
   <p>타로 카드 78장의 의미를 정방향·역방향, 연애·재물·직장·건강별로 풀어 둔 사전입니다. 오늘의 카드를 보고, 한 장을 뽑고, 나온 카드의 뜻을 바로 읽으세요.</p>
   <div class="hero-cta"><a class="btn" href="/new-year/">${NEW_YEAR}년 신년 타로</a><a class="btn ghost" href="/draw/">카드 뽑기</a><a class="btn ghost" href="/c/">78장 사전</a><a class="btn ghost" href="/yesno/">예·아니오</a></div>
 </section>
-<section class="tmini" id="tarot-mini" aria-labelledby="tmini-h">
-  <h2 id="tmini-h">마음이 가는 카드 한 장</h2>
-  <p class="sub">질문 하나를 떠올리고, 일곱 장 가운데 끌리는 카드를 눌러 보세요.</p>
-  <div class="tm-fan" role="group" aria-label="엎어 둔 카드 일곱 장">${[-3, -2, -1, 0, 1, 2, 3].map((k) => `<button type="button" class="tcard" data-k="${k}" style="--k:${k}" aria-label="엎어 둔 카드 ${k + 4}번">${cardInner()}</button>`).join('')}</div>
-  <div class="tm-res" hidden></div>
-</section>
-<section class="asks"><h2>이런 게 궁금할 때</h2><div class="hubs">${[['three', 'love', '우리 사이, 어떻게 될까?', '연애 · 세 장'], ['yesno', '', '그 사람에게 연락이 올까?', '예·아니오 · 한 장'], ['choice', '', '둘 중 뭘 고를까?', '양자택일 · 세 장'], ['three', 'money', '이번 달 돈 흐름은?', '재물 · 세 장']].map(([m, t, q, d]) => `<a href="/draw/?mode=${m}${t ? '&amp;topic=' + t : ''}"><b>${q}</b><span>${d}</span></a>`).join('')}</div></section>
+${miniBox('마음이 가는 카드 한 장', '질문 하나를 떠올리고, 일곱 장 가운데 끌리는 카드를 눌러 보세요.')}
+<section class="asks"><h2>이런 게 궁금할 때</h2><div class="hubs">${mindDoors()}${[['three', 'love', '우리 사이, 어떻게 될까?', '연애 · 세 장'], ['yesno', '', '그 사람에게 연락이 올까?', '예·아니오 · 한 장'], ['choice', '', '둘 중 뭘 고를까?', '양자택일 · 세 장'], ['three', 'money', '이번 달 돈 흐름은?', '재물 · 세 장']].map(([m, t, q, d]) => `<a href="/draw/?mode=${m}${t ? '&amp;topic=' + t : ''}"><b>${q}</b><span>${d}</span></a>`).join('')}</div></section>
 <div class="todays">${todayBox()}${monthBox()}</div>
 <section><h2><a href="/major/">메이저 아르카나 22장</a></h2>${grid(majors)}</section>
 <section><h2>마이너 아르카나 — 네 수트</h2><div class="suits">${Object.values(SUITS).map((s) => `<a class="suit" href="/${s.slug}/" style="--sc:${s.color}"><svg viewBox="0 0 200 320" aria-hidden="true"><g style="color:${s.color}" transform="translate(0 40)">${GLYPH[s.slug]}</g></svg><b>${s.ko}</b><span>${esc(s.alt)} · ${s.el}</span><small>${esc(s.theme)}</small></a>`).join('')}</div></section>
@@ -530,7 +590,8 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(CARDS.map((c) => ({ t: c.name, e: c.en, u: cUrl(c), k: [c.en].concat(c.alt || [], c.kw.up.slice(0, 3)).join(' '), g: groupOf(c) }))));
 fs.writeFileSync(path.join(OUT, 'cards.json'), JSON.stringify(CARDS.map((c) => ({ s: c.slug, n: c.name, e: c.en, g: groupOf(c), r: rankLabel(c), a: c.arcana, su: c.suit || null, up: firstN(c.up, 2), rv: firstN(c.rev, 2), ku: c.kw.up, kr: c.kw.rev, yn: c.yesno, ynn: c.yesnoNote, ad: c.advice,
   t: Object.fromEntries(TOPICS.map((tp) => [tp.key, [firstN(c[tp.key].up, 2), firstN(c[tp.key].rev, 2)]])) }))));
-const PAGE_DATE = { '/new-year/': '2026-12-26', '/draw/': '2026-12-26', '/spreads/': '2026-12-26' };
+fs.writeFileSync(path.join(OUT, 'mind.json'), JSON.stringify(MIND));   /* /love/mind/ 에서만 받는다 */
+const PAGE_DATE = { '/love/mind/': '2026-12-26', '/love/': '2026-12-26', '/money/': '2026-12-26', '/work/': '2026-12-26', '/health/': '2026-12-26', '/yesno/': '2026-12-26', '/new-year/': '2026-12-26', '/draw/': '2026-12-26', '/spreads/': '2026-12-26' };
 const sm = (list) => ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'].concat(list.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${u === '/daily/' || u === '/' ? BUILD_ISO : PAGE_DATE[u] || CONTENT_DATE}</lastmod>${u === '/daily/' || u === '/' ? '<changefreq>daily</changefreq>' : ''}</url>`)).concat(['</urlset>', '']).join('\n');
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), sm(urls.filter((u) => !gNo(u))));   /* 구글용(robots.txt) */
 fs.writeFileSync(path.join(OUT, 'sitemap-all.xml'), sm(urls));   /* 전체 — 네이버·빙 제출용 */

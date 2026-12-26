@@ -253,9 +253,34 @@
 .todays .today { margin: 0; }
 .mlinks { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .mlinks a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font-weight: 600; font-size: 13px; text-decoration: none; }
-@media (min-width: 768px) { .todays { grid-template-columns: 1fr 1fr; } .asks .hubs { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 768px) { .todays { grid-template-columns: 1fr 1fr; } .asks .hubs { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 560px) { .todays .today { flex-direction: row; } }
 
 /* 시안 A(2026-10-08) */
 .hero p.hero-over { margin: 0 auto 10px; color: var(--seal); font-size: 12px; }
 .hero h1.hero-h1 { font-size: 29px; line-height: 1.35; word-break: keep-all; }
+
+/* 속마음·재회 (/love/mind/, 2026-12-26) — 두 단추, 자리 이름 줄, 문장이 먼저인 풀이 */
+.t-modes a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--seal); color: var(--seal-deep); font-size: 13px; font-weight: 700; text-decoration: none; }
+.t-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.t-modes.t-pair button { padding: 11px 8px; border-radius: 12px; text-align: center; }
+.t-pair b { display: block; font-family: var(--serif); font-size: 17px; }
+.t-pair span { display: block; margin-top: 4px; font-size: 12.5px; }
+.t-posline { display: flex; justify-content: center; gap: 6px; margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.t-posline span + span::before { content: '·'; margin-right: 6px; }
+.tapp:not([data-phase="idle"]) .t-posline { display: none; }
+.tapp[data-set="mind"][data-phase="idle"] .t-stage { min-height: 200px; }
+.tread .tm-say { font-family: var(--serif); font-size: 17px; font-weight: 600; line-height: 1.65; color: var(--ink); margin: 6px 0 0; word-break: keep-all; }
+.tread.mind .tr-pos { font-size: 13px; font-weight: 700; color: var(--seal-deep); letter-spacing: 0; }
+.tm-by a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; margin-top: 4px; font-size: 13.5px; color: var(--ink-body); text-decoration: none; }
+.tm-by i { font-style: normal; color: var(--seal-deep); }
+.mpeek { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 8px; }
+.mpeek a { display: block; padding: 11px 14px; background: var(--card); border: 1px solid var(--line-soft); border-radius: 10px; color: inherit; text-decoration: none; }
+.mpeek b { font-family: var(--serif); font-size: 15px; color: var(--seal-deep); }
+.mpeek span { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.6; color: var(--ink-body); }
+.doors { margin: 12px 0 18px; }
+.doors a { border-left: 3px solid var(--seal); }
+.doors a b { font-family: var(--serif); line-height: 1.4; word-break: keep-all; }
+.t-top { margin: 6px 0 12px; }
+@media (min-width: 768px) { .mpeek { grid-template-columns: 1fr 1fr; } .doors { grid-template-columns: repeat(4, 1fr); } }
+h1 + .tmini { margin-top: 12px; }
