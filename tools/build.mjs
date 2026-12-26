@@ -17,7 +17,7 @@ const OUT = path.join(ROOT, 'dist');
 const SRC = path.join(ROOT, 'src');
 const SITE = 'https://tarot.sajucheop.com';
 const SAJU = 'https://sajucheop.com';
-const SAENGIL = 'http://saengil.sajucheop.com';
+const SAENGIL = 'https://saengil.sajucheop.com';
 const DREAM = 'https://dream.sajucheop.com';
 const GA = `<script async src="https://www.googletagmanager.com/gtag/js?id=G-JCDJSNZX4J"></script>
 <script>if(location.hostname.indexOf('localhost')<0&&location.hostname.indexOf('127.0.0.1')<0&&location.protocol!=='file:'&&!navigator.webdriver&&!/bot|crawl|spider|slurp|yeti|daumoa|bingpreview|headless|lighthouse|scrap|facebookexternalhit|compatible;|mediapartners|adsbot/i.test(navigator.userAgent)){window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-JCDJSNZX4J');}</script>
