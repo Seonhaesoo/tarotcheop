@@ -113,6 +113,8 @@ const SEARCH = `<form class="search" id="search" role="search" autocomplete="off
  * 구글 노출이 있던 변형만 남긴다(서치콘솔 9/1~10/8). 카드 78장·수트·메이저·주제 허브는 모두 남김. 구글용 sitemap.xml 에서 빼고 전체는 sitemap-all.xml */
 const G_KEEP = new Set(['/c/the-moon/work/', '/c/swords-knight/love/', '/c/judgement/health/', '/c/the-moon/love/', '/c/death/love/', '/c/cups-6/love/', '/c/cups-7/love/', '/c/swords-9/reversed/', '/c/judgement/love/', '/c/pentacles-3/love/', '/c/the-fool/work/', '/c/the-hierophant/reversed/', '/c/cups-ace/money/', '/c/judgement/reversed/', '/c/the-fool/reversed/', '/c/the-world/work/', '/c/wands-2/love/', '/c/the-moon/reversed/', '/c/the-moon/health/', '/c/cups-2/health/']);
 const gNo = (url) => /^\/c\/[^/]+\/(reversed|love|money|work|health)\/$/.test(url || '') && !G_KEEP.has(url);
+/* 네이버 쇼핑커넥트 상품 칸(2026-12-26) — 본문 끝에 한 번. 목록·모양은 사주첩의 공용 nshop.js */
+const NSHOP = (u) => !/^\/(about|terms|privacy)\//.test(u || '');
 function shell(o) {
   const ld = o.jsonld ? `<script type="application/ld+json">${JSON.stringify(o.jsonld)}</script>` : '';
   return `<!doctype html>
@@ -155,6 +157,7 @@ ${ld}
 </header>
 ${o.noSearch ? '' : SEARCH}
 ${o.body}
+${NSHOP(o.url) ? '<div class="nshop" data-nshop hidden></div>' : ''}
 <footer class="foot2">
   <p class="flabel">카드 찾아보기</p>
   <nav class="fgrid" aria-label="카드 찾아보기"><a href="/major/">메이저 22장</a><a href="/c/">78장 전체</a><a href="/yesno/">예·아니오</a><a href="/draw/">카드 뽑기</a><a href="/daily/">오늘의 카드</a><a href="/guide/">타로 기초</a></nav>
@@ -164,6 +167,7 @@ ${o.body}
 </div>
 <script src="/js/app.js" defer></script>
 ${o.extraScript || ''}
+${NSHOP(o.url) ? '<script src="https://sajucheop.com/js/nshop.js" defer></script>' : ''}
 </body>
 </html>
 `;
