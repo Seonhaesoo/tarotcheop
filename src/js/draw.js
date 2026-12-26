@@ -240,7 +240,7 @@
         '<p>' + esc(text) + '</p>';
       if (st.mode === 'yesno') {
         var shown = rev ? 'maybe' : c.yn;
-        h += '<div class="dyn ' + shown + '"><b>' + YN[shown] + '</b><p>' + esc(c.ynn) + (rev ? ' 역방향으로 나와 답이 약해집니다. 조건이 붙거나 때가 늦어지는 답으로 읽으세요.' : '') + '</p></div>';
+        h += '<div class="dyn ' + shown + '"><b>' + YN[shown] + '</b><p>' + (rev ? '역방향으로 나와 답이 약해집니다. 조건이 붙거나 때가 늦어지는 답으로 읽으세요. 바로 나왔을 때의 풀이는 이래요 — ' : '') + esc(c.ynn) + '</p></div>';
       } else if (st.mode === 'one') {
         h += '<div class="advice">' + esc(c.ad) + '</div>';
       }
