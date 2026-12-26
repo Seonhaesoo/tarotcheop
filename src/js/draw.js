@@ -94,10 +94,12 @@
     var MODES = {
       one: { n: 1, pos: ['나의 카드'], hint: '마음이 가는 카드 한 장을 고르세요' },
       three: { n: 3, pos: ['과거 · 원인', '현재 · 상황', '미래 · 흐름'], hint: '마음이 가는 카드 세 장을 차례로 고르세요' },
-      yesno: { n: 1, pos: ['답을 여는 카드'], hint: '질문을 떠올리며 카드 한 장을 고르세요' }
+      yesno: { n: 1, pos: ['답을 여는 카드'], hint: '질문을 떠올리며 카드 한 장을 고르세요' },
+      year: { n: 5, pos: ['한 해의 주제', '1~3월', '4~6월', '7~9월', '10~12월'], hint: '새해를 떠올리며 카드 다섯 장을 차례로 고르세요' }   /* /new-year/ 전용 (2026-12-26) */
     };
     var SPREAD_N = 21;
-    var st = { mode: 'one', topic: 'all', phase: 'idle', deck: [], picks: [], busy: false, shared: false };
+    var FIXED = root.getAttribute('data-fixed') || '';   /* 뽑는 방식이 하나뿐인 쪽(/new-year/) */
+    var st = { mode: FIXED || 'one', topic: 'all', phase: 'idle', deck: [], picks: [], busy: false, shared: false };
     function $(s) { return root.querySelector(s); }
     var modeBtns = root.querySelectorAll('.t-modes button');
     var topicBtns = root.querySelectorAll('.t-topics button');
@@ -262,10 +264,16 @@
       return '<div class="tsum"><b>세 장을 이어 읽으면</b><p>과거엔 ‘' + esc(k[0]) + '’, 지금은 ‘' + esc(k[1]) + '’, 앞으로는 ‘' + esc(k[2]) + '’의 흐름이에요.</p>' +
         notes.map(function (n) { return '<p class="sub">' + esc(n) + '</p>'; }).join('') + '<p class="sub"><a href="/spreads/">쓰리카드 읽는 법 →</a></p></div>';
     }
+    function yearSummary() {
+      var word = function (p) { return '‘' + esc((p.rev ? p.c.kr : p.c.ku)[0]) + '’'; }, P = st.picks;
+      var up = P.slice(1).filter(function (p) { return !p.rev; }).length;
+      return '<div class="tsum"><b>한 해를 이어 읽으면</b><p>한 해의 주제는 ' + word(P[0]) + '. 1~3월 ' + word(P[1]) + ', 4~6월 ' + word(P[2]) + ', 7~9월 ' + word(P[3]) + ', 10~12월 ' + word(P[4]) + ' 차례로 흘러가요.</p>' +
+        '<p class="sub">' + (up === 4 ? '달마다 본 네 장이 모두 정방향이라 카드 뜻이 그대로 드러나는 편이에요.' : up === 0 ? '달마다 본 네 장이 모두 역방향이에요. 새로 벌이기보다 정리하고 다지는 해로 읽어 보세요.' : '역방향이 나온 달은 서두르지 말고 한 번 더 살피세요.') + '</p></div>';
+    }
     function done() {
       setPhase('done');
       setStatus('');
-      el.final.innerHTML = (st.mode === 'three' ? summary() : '') +
+      el.final.innerHTML = (st.mode === 'three' ? summary() : st.mode === 'year' ? yearSummary() : '') +
         '<div class="t-acts"><button type="button" class="btn" id="t-share">결과 공유하기</button><button type="button" class="btn ghost" id="t-again">다시 뽑기</button></div>' +
         '<p class="t-toast" role="status" hidden></p>';
       el.final.hidden = false;
@@ -275,7 +283,7 @@
 
     /* 공유 */
     function resultUrl() {
-      return location.origin + '/draw/#r=' + st.mode + ':' + (st.mode === 'yesno' ? 'all' : st.topic) + ':' +
+      return location.origin + (st.mode === 'year' ? '/new-year/' : '/draw/') + '#r=' + st.mode + ':' + (st.mode === 'yesno' ? 'all' : st.topic) + ':' +
         st.picks.map(function (p) { return p.c.s + (p.rev ? '.r' : ''); }).join(',');
     }
     function toast(t) {
@@ -308,7 +316,7 @@
     /* 공유받은 결과 열기 — #r=모드:주제:카드,카드.r */
     function openShared() {
       var m = /^#r=([a-z]+):([a-z]+):([a-z0-9.,-]+)$/.exec(location.hash);
-      if (!m || !MODES[m[1]] || !TOPIC[m[2]]) return Promise.resolve(false);
+      if (!m || !MODES[m[1]] || !TOPIC[m[2]] || (m[1] === 'year' ? FIXED !== 'year' : FIXED)) return Promise.resolve(false);
       return load().then(function () {
         var list = m[3].split(',').map(function (x) { var rev = /\.r$/.test(x), s = x.replace(/\.r$/, ''); return bySlug[s] ? { c: bySlug[s], rev: rev, opened: true } : null; });
         if (list.length !== MODES[m[1]].n || list.some(function (x) { return !x; })) return false;
@@ -355,7 +363,7 @@
     el.q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (st.phase === 'idle') shuffleAndDeal(); } });
 
     var qm = new URLSearchParams(location.search).get('mode');
-    setMode(MODES[qm] ? qm : 'one');
+    setMode(FIXED || (MODES[qm] && qm !== 'year' ? qm : 'one'));
     setTopic('all');
     root.classList.add('ready');
     openShared().then(function (shown) { if (!shown) { reset(true); load().catch(function () {}); } });

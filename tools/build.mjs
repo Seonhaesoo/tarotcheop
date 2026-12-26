@@ -28,6 +28,7 @@ const t = new Date(Date.now() + 9 * 3600e3);
 const today = { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
 const pad = (n) => String(n).padStart(2, '0');
 const BUILD_ISO = `${today.y}-${pad(today.m)}-${pad(today.d)}`;
+const NEW_YEAR = 2027;   /* 신년 타로 해 — 12월에 다음 해로 올린다 */
 const CONTENT_DATE = '2026-10-15';   /* 카드 풀이·안내를 마지막으로 고친 날 — 사이트맵 lastmod·Article dateModified. 글을 고칠 때만 바꾼다. 오늘의 카드(/daily/)와 첫 화면만 매일 */
 const WD = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 const wd = WD[new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay()];
@@ -160,7 +161,7 @@ ${o.body}
 ${NSHOP(o.url) ? '<div class="nshop" data-nshop hidden></div>' : ''}
 <footer class="foot2">
   <p class="flabel">카드 찾아보기</p>
-  <nav class="fgrid" aria-label="카드 찾아보기"><a href="/major/">메이저 22장</a><a href="/c/">78장 전체</a><a href="/yesno/">예·아니오</a><a href="/draw/">카드 뽑기</a><a href="/daily/">오늘의 카드</a><a href="/guide/">타로 기초</a></nav>
+  <nav class="fgrid" aria-label="카드 찾아보기"><a href="/new-year/">${NEW_YEAR}년 신년 타로</a><a href="/major/">메이저 22장</a><a href="/c/">78장 전체</a><a href="/yesno/">예·아니오</a><a href="/draw/">카드 뽑기</a><a href="/daily/">오늘의 카드</a><a href="/guide/">타로 기초</a></nav>
   <div class="frow2"><nav><a href="/about/">소개</a><a href="/terms/">이용약관</a><a href="/privacy/">개인정보</a></nav><span>© 타로첩 · <a href="${SAJU}/">사주첩</a> · <a href="https://bodyzip.com/">바디집</a> 자매 사이트</span></div>
   <p class="fnote">타로 해석은 라이더 웨이트 전통을 바탕으로 한 참고용 콘텐츠입니다. 카드는 정해진 미래가 아니라 지금의 상황을 비추는 거울이며, 중요한 결정의 근거로 삼지 마세요.</p>
 </footer>
@@ -424,6 +425,36 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
   add(url, shell({ url, title: '타로 카드 뽑기 — 원카드·쓰리카드·예아니오 무료 타로', desc: '질문을 두고 타로 카드를 뽑아 보세요. 한 장, 세 장(과거·현재·미래), 예·아니오. 뽑은 카드의 정방향·역방향 의미로 바로 이어집니다.', body, jsonld: { '@context': 'https://schema.org', '@type': 'WebApplication', name: '타로첩 카드 뽑기', url: SITE + url, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' } }, extraScript: '<script src="/js/draw.js" defer></script>' }));
 }
 
+/* ---------- 신년 타로 (/new-year/) — 해가 바뀌면 NEW_YEAR 만 고친다 (2026-12-26) ---------- */
+{
+  const url = '/new-year/';
+  const body = `
+<div class="overline">타로첩</div>
+<h1>${NEW_YEAR}년 신년 타로 — 다섯 장으로 보는 한 해</h1>
+<p class="lead">첫 장은 ${NEW_YEAR}년 전체의 주제, 나머지 네 장은 석 달씩 나눈 흐름이에요. 새해를 떠올리며 마음이 가는 카드를 골라 보세요.</p>
+<div class="tapp" id="tarot-app" data-fixed="year">
+  <div class="t-ctrl">
+    <div class="t-topics" role="group" aria-label="무엇에 대해"><span>주제</span>${[['all', '전체'], ['love', '연애'], ['money', '재물'], ['work', '직장'], ['health', '건강']].map(([k, v], i) => `<button type="button" data-topic="${k}"${i ? '' : ' class="on"'} aria-pressed="${i ? 'false' : 'true'}">${v}</button>`).join('')}</div>
+    <label class="t-q"><span>새해 바람 (선택)</span><input type="text" id="t-q" maxlength="60" placeholder="예: 올해는 이직하고 싶어요" autocomplete="off"></label>
+  </div>
+  <div class="t-shared" hidden><b>공유받은 신년 타로예요.</b> 내 카드도 직접 골라 보세요. <button type="button" class="btn ghost" id="t-fresh">나도 뽑기</button></div>
+  <div class="t-slots" hidden></div>
+  <div class="t-stage">
+    <div class="t-deck" aria-hidden="true">${Array.from({ length: 5 }, () => `<span class="tdk">${BACK}</span>`).join('')}</div>
+    <div class="t-spread" role="group" aria-label="엎어 둔 카드"></div>
+  </div>
+  <p class="t-status" aria-live="polite">새해를 떠올리며 카드를 섞으세요.</p>
+  <div class="t-go"><button type="button" class="btn big" id="t-go">카드 섞기</button></div>
+  <div class="t-reads"></div>
+  <div class="t-final" hidden></div>
+  <noscript><p class="sub">카드 뽑기는 자바스크립트가 켜져 있어야 해요. <a href="/c/">78장 사전</a>은 그냥 볼 수 있어요.</p></noscript>
+</div>
+<section><h2>이렇게 읽어요</h2><ul class="meta"><li><b>한 해의 주제</b>: 먼저 이 카드를 보고, 나머지 네 장을 이 주제에 비춰 읽어요.</li><li><b>석 달씩</b>: 1~3월부터 10~12월까지 차례로 봐요. 역방향이 나온 달은 나쁜 때가 아니라 속도를 늦추고 살필 때예요.</li><li><b>주제 바꾸기</b>: 연애·재물·직장·건강을 누르면 같은 카드를 그 주제로 다시 읽어 줘요.</li></ul></section>
+<section class="draw-cta"><h2>생일로 보는 ${NEW_YEAR}년</h2><p>타로는 지금 마음을, 토정비결과 사주는 태어난 날을 봐요.</p><a class="btn" href="${SAJU}/tojeong/">${NEW_YEAR}년 토정비결</a> <a class="btn ghost" href="/draw/">다른 질문으로 뽑기</a></section>
+<p class="note">뽑기는 이 화면에서만 이루어지고, 적은 바람은 어디에도 보내거나 저장하지 않아요. 공유 링크에는 뽑은 카드만 담겨요. 재미로 보는 풀이예요.</p>`;
+  add(url, shell({ url, title: `${NEW_YEAR}년 신년 타로 — 무료 새해 운세 타로 다섯 장`, desc: `${NEW_YEAR}년 한 해의 주제와 석 달씩 나눈 흐름을 타로 다섯 장으로 뽑아 보세요. 연애·재물·직장·건강으로 바꿔 읽고 결과를 친구에게 보낼 수 있어요.`, body, jsonld: { '@context': 'https://schema.org', '@type': 'WebApplication', name: `${NEW_YEAR}년 신년 타로`, url: SITE + url, applicationCategory: 'LifestyleApplication', operatingSystem: 'Web', offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' } }, extraScript: '<script src="/js/draw.js" defer></script>' }));
+}
+
 /* ---------- 배열법 · 기초 ---------- */
 {
   const url = '/spreads/';
@@ -462,7 +493,7 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
   <p class="hero-over">타로 카드 78장 사전 · 占</p>
   <h1 class="hero-h1">카드 한 장으로 읽는<br>타로 78장의 뜻</h1>
   <p>타로 카드 78장의 의미를 정방향·역방향, 연애·재물·직장·건강별로 풀어 둔 사전입니다. 오늘의 카드를 보고, 한 장을 뽑고, 나온 카드의 뜻을 바로 읽으세요.</p>
-  <div class="hero-cta"><a class="btn" href="/draw/">카드 뽑기</a><a class="btn ghost" href="/c/">78장 사전</a><a class="btn ghost" href="/yesno/">예·아니오</a></div>
+  <div class="hero-cta"><a class="btn" href="/new-year/">${NEW_YEAR}년 신년 타로</a><a class="btn ghost" href="/draw/">카드 뽑기</a><a class="btn ghost" href="/c/">78장 사전</a><a class="btn ghost" href="/yesno/">예·아니오</a></div>
 </section>
 <section class="tmini" id="tarot-mini" aria-labelledby="tmini-h">
   <h2 id="tmini-h">마음이 가는 카드 한 장</h2>
@@ -491,7 +522,8 @@ ${todayBox()}
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(CARDS.map((c) => ({ t: c.name, e: c.en, u: cUrl(c), k: [c.en].concat(c.alt || [], c.kw.up.slice(0, 3)).join(' '), g: groupOf(c) }))));
 fs.writeFileSync(path.join(OUT, 'cards.json'), JSON.stringify(CARDS.map((c) => ({ s: c.slug, n: c.name, e: c.en, g: groupOf(c), r: rankLabel(c), a: c.arcana, su: c.suit || null, up: firstN(c.up, 2), rv: firstN(c.rev, 2), ku: c.kw.up, kr: c.kw.rev, yn: c.yesno, ynn: c.yesnoNote, ad: c.advice,
   t: Object.fromEntries(TOPICS.map((tp) => [tp.key, [firstN(c[tp.key].up, 2), firstN(c[tp.key].rev, 2)]])) }))));
-const sm = (list) => ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'].concat(list.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${u === '/daily/' || u === '/' ? BUILD_ISO : CONTENT_DATE}</lastmod>${u === '/daily/' || u === '/' ? '<changefreq>daily</changefreq>' : ''}</url>`)).concat(['</urlset>', '']).join('\n');
+const PAGE_DATE = { '/new-year/': '2026-12-26' };
+const sm = (list) => ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'].concat(list.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${u === '/daily/' || u === '/' ? BUILD_ISO : PAGE_DATE[u] || CONTENT_DATE}</lastmod>${u === '/daily/' || u === '/' ? '<changefreq>daily</changefreq>' : ''}</url>`)).concat(['</urlset>', '']).join('\n');
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), sm(urls.filter((u) => !gNo(u))));   /* 구글용(robots.txt) */
 fs.writeFileSync(path.join(OUT, 'sitemap-all.xml'), sm(urls));   /* 전체 — 네이버·빙 제출용 */
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);

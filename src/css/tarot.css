@@ -156,6 +156,10 @@
 .t-slots { display: flex; justify-content: center; gap: 12px; margin: 2px 0 14px; }
 .tslot { flex: 0 1 128px; min-width: 0; text-align: center; }
 .t-slots.n1 .tslot { flex-basis: 150px; }
+/* 신년 타로 — 위에 한 해의 주제, 아래에 석 달씩 네 장 */
+.t-slots.n5 { display: grid; grid-template-columns: repeat(4, minmax(0, 104px)); gap: 12px 8px; }
+.t-slots.n5 .tslot:first-child { grid-column: 1 / -1; justify-self: center; width: 128px; }
+.t-slots.n5 .tslot-pos { letter-spacing: 0; font-size: 11.5px; white-space: normal; word-break: keep-all; }
 .tslot-pos { font-size: 12px; color: var(--muted); letter-spacing: .04em; margin-bottom: 6px; white-space: nowrap; }
 .tslot-box { position: relative; aspect-ratio: 200 / 320; border: 1.5px dashed var(--underline); border-radius: 12px; background: rgba(246, 241, 232, .7); }
 .tslot.filled .tslot-box { border-color: transparent; background: none; }
