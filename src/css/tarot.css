@@ -101,6 +101,7 @@
 .t-ctrl { display: grid; gap: 10px; margin-bottom: 14px; }
 .t-modes, .t-topics { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .t-modes button, .t-topics button { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font: 500 13px/1.2 var(--sans); color: var(--ink-body); cursor: pointer; }
+.t-modes button { min-height: 40px; }
 .t-modes button.on { background: var(--ink); color: #F6F1E8; border-color: var(--ink); }
 .t-topics > span { font-size: 12px; color: var(--muted); margin-right: 2px; }
 .t-topics button { min-width: 44px; min-height: 40px; padding: 5px 11px; font-size: 12.5px; }
