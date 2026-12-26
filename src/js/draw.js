@@ -253,28 +253,34 @@
       st.picks.forEach(function (p, i) { if (p.opened) html += readHtml(p, m.pos[i]); });
       el.reads.innerHTML = html;
     }
+    /* 결과 한 줄 — 화면 풀이와 그림이 같이 쓴다 */
+    function oneLine() {
+      var k = st.picks.map(function (p) { return '‘' + (p.rev ? p.c.kr : p.c.ku)[0] + '’'; }), c = st.picks[0].c;
+      if (st.mode === 'three') return '과거엔 ' + k[0] + ', 지금은 ' + k[1] + ', 앞으로는 ' + k[2] + '의 흐름이에요.';
+      if (st.mode === 'year') return '한 해의 주제는 ' + k[0] + '. 1~3월 ' + k[1] + ', 4~6월 ' + k[2] + ', 7~9월 ' + k[3] + ', 10~12월 ' + k[4] + ' 차례로 흘러가요.';
+      if (st.mode === 'yesno') return st.picks[0].rev ? '역방향이라 답이 약해져요. 조건이 붙거나 때가 늦어질 수 있어요.' : c.ynn;
+      return c.ad;
+    }
     function summary() {
-      var k = st.picks.map(function (p) { return (p.rev ? p.c.kr : p.c.ku)[0]; });
       var revN = st.picks.filter(function (p) { return p.rev; }).length;
       var majN = st.picks.filter(function (p) { return p.c.a === 'major'; }).length;
       var notes = [];
       if (majN >= 2) notes.push('메이저 카드가 ' + majN + '장 나왔어요. 내 선택을 넘어서는 큰 흐름이 움직이는 때예요.');
       if (revN >= 2) notes.push('역방향이 ' + revN + '장 나왔어요. 막히거나 늦어진다는 신호니 서두르기보다 먼저 점검하세요.');
       if (!revN) notes.push('세 장 모두 정방향으로 나왔어요. 흐름이 막힘없이 이어지는 편이에요.');
-      return '<div class="tsum"><b>세 장을 이어 읽으면</b><p>과거엔 ‘' + esc(k[0]) + '’, 지금은 ‘' + esc(k[1]) + '’, 앞으로는 ‘' + esc(k[2]) + '’의 흐름이에요.</p>' +
+      return '<div class="tsum"><b>세 장을 이어 읽으면</b><p>' + esc(oneLine()) + '</p>' +
         notes.map(function (n) { return '<p class="sub">' + esc(n) + '</p>'; }).join('') + '<p class="sub"><a href="/spreads/">쓰리카드 읽는 법 →</a></p></div>';
     }
     function yearSummary() {
-      var word = function (p) { return '‘' + esc((p.rev ? p.c.kr : p.c.ku)[0]) + '’'; }, P = st.picks;
-      var up = P.slice(1).filter(function (p) { return !p.rev; }).length;
-      return '<div class="tsum"><b>한 해를 이어 읽으면</b><p>한 해의 주제는 ' + word(P[0]) + '. 1~3월 ' + word(P[1]) + ', 4~6월 ' + word(P[2]) + ', 7~9월 ' + word(P[3]) + ', 10~12월 ' + word(P[4]) + ' 차례로 흘러가요.</p>' +
+      var up = st.picks.slice(1).filter(function (p) { return !p.rev; }).length;
+      return '<div class="tsum"><b>한 해를 이어 읽으면</b><p>' + esc(oneLine()) + '</p>' +
         '<p class="sub">' + (up === 4 ? '달마다 본 네 장이 모두 정방향이라 카드 뜻이 그대로 드러나는 편이에요.' : up === 0 ? '달마다 본 네 장이 모두 역방향이에요. 새로 벌이기보다 정리하고 다지는 해로 읽어 보세요.' : '역방향이 나온 달은 서두르지 말고 한 번 더 살피세요.') + '</p></div>';
     }
     function done() {
       setPhase('done');
       setStatus('');
       el.final.innerHTML = (st.mode === 'three' ? summary() : st.mode === 'year' ? yearSummary() : '') +
-        '<div class="t-acts"><button type="button" class="btn" id="t-share">결과 공유하기</button><button type="button" class="btn ghost" id="t-again">다시 뽑기</button></div>' +
+        '<div class="t-acts"><button type="button" class="btn" id="t-share">결과 공유하기</button><button type="button" class="btn ghost" id="t-pic">그림으로 저장</button><button type="button" class="btn ghost" id="t-again">다시 뽑기</button></div>' +
         '<p class="t-toast" role="status" hidden></p>';
       el.final.hidden = false;
       el.go.hidden = true;
@@ -313,6 +319,94 @@
       copyText(url).then(function () { toast('결과 링크를 복사했어요.'); }, function () { toast('링크 복사가 막혀 있어요: ' + url); });
     }
 
+    /* 결과 그림 (2026-12-26) — 누를 때 이 기기 안에서만 그린다. 적은 질문은 넣지 않는다 */
+    var SERIF = '"Noto Serif KR", "Nanum Myeongjo", Batang, serif', SANS = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    function glyphImg(c) {
+      if (c.a === 'major') return Promise.resolve(null);
+      return new Promise(function (res) {
+        var im = new Image();
+        im.onload = function () { res(im); }; im.onerror = function () { res(null); };
+        im.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="960" viewBox="0 0 200 320"><g style="color:' + COLOR[c.su] + '" transform="translate(0 10)">' + GLYPH[c.su] + '</g></svg>');
+      });
+    }
+    function drawPic(imgs) {
+      var W = 1080, year = st.mode === 'year', n = st.picks.length, H = year ? 1440 : n === 3 ? 1030 : st.mode === 'yesno' ? 1410 : 1350;
+      var cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = W; cv.height = H;
+      function text(s, px, py, size, font, color, max) {   /* 넘치면 글자를 줄인다 */
+        var f = function () { x.font = font.replace('$', size); };
+        f(); while (max && size > 16 && x.measureText(s).width > max) { size--; f(); }
+        x.fillStyle = color; x.fillText(s, px, py);
+      }
+      function wrapLines(s, max) {
+        var out = [], cur = '';
+        s.split(' ').forEach(function (w) { if (cur && x.measureText(cur + ' ' + w).width > max) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; });
+        return cur ? out.concat(cur) : out;
+      }
+      function box(px, py, w, h, r) { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); }
+      function card(i, cx, top, w) {
+        var p = st.picks[i], c = p.c, k = w / 200, color = c.a === 'major' ? '#B8382D' : COLOR[c.su], colW = w + 40;
+        text(MODES[st.mode].pos[i], cx, top - 32, 28, '500 $px ' + SANS, '#6E6455', colW);
+        x.save(); x.translate(cx, top + 160 * k); if (p.rev) x.rotate(Math.PI); x.scale(k, k); x.translate(-100, -160);
+        box(4, 4, 192, 312, 14); x.fillStyle = '#FFFDF8'; x.fill(); x.strokeStyle = '#211C15'; x.lineWidth = 3; x.stroke();
+        box(14, 14, 172, 292, 9); x.strokeStyle = color; x.lineWidth = 1.5; x.stroke();
+        text(c.r, 100, 41, c.a === 'major' ? 18 : 15, '600 $px ' + SERIF, '#211C15', 160);
+        if (c.a === 'major') text(ROMAN[c.i], 100, 126, 72, '700 $px ' + SERIF, color, 150);
+        else if (imgs[i]) x.drawImage(imgs[i], 0, 0, 200, 320);
+        text(c.n, 100, 256, 19, '700 $px ' + SERIF, '#211C15', 160);
+        text(c.e, 100, 282, 11, '400 $px ' + SANS, '#8B8070', 160);
+        x.restore();
+        text(c.n, cx, top + 320 * k + 34, 32, '700 $px ' + SERIF, '#211C15', colW);
+        text(p.rev ? '역방향' : '정방향', cx, top + 320 * k + 74, 26, '500 $px ' + SANS, p.rev ? '#7A3A31' : '#2E5A3E');
+      }
+      x.fillStyle = '#F6F1E8'; x.fillRect(0, 0, W, H);
+      x.strokeStyle = '#D9C9A3'; x.lineWidth = 3; x.strokeRect(36, 36, W - 72, H - 72);
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      text(picTitle(), W / 2, 122, 58, '700 $px ' + SERIF, '#211C15', W - 160);
+      var y;
+      if (year) { card(0, W / 2, 238, 216); for (var i = 1; i < 5; i++) card(i, W / 2 + (i - 2.5) * 240, 758, 196); y = 1236; }
+      else if (n === 3) { for (var j = 0; j < 3; j++) card(j, W / 2 + (j - 1) * 318, 258, 262); y = 836; }
+      else { card(0, W / 2, 248, 400); y = 1050; }
+      if (st.mode === 'yesno') { var a = st.picks[0].rev ? 'maybe' : st.picks[0].c.yn; text(YN[a], W / 2, y, 60, '700 $px ' + SERIF, { yes: '#2E7A51', no: '#A3302A', maybe: '#7A5A12' }[a]); y += 80; }
+      x.font = '500 36px ' + SANS;
+      var word = function (p) { return '‘' + (p.rev ? p.c.kr : p.c.ku)[0] + '’'; };
+      (year ? ['한 해의 주제 ' + word(st.picks[0]), st.picks.slice(1).map(word).join(' → ')] : wrapLines(oneLine(), W - 200).slice(0, 3)).forEach(function (s, i2) { text(s, W / 2, y + i2 * 54, 36, '500 $px ' + SANS, '#40372B', W - 120); });
+      text('타로첩 · tarot.sajucheop.com', W / 2, H - 72, 28, '500 $px ' + SANS, '#6E6455');
+      return cv;
+    }
+    function picTitle() {
+      var t = st.mode === 'year' ? (root.getAttribute('data-year') || '') + '년 신년 타로' : { one: '한 장 타로', three: '세 장 타로', yesno: '예·아니오 타로' }[st.mode];
+      return t + (st.mode !== 'yesno' && st.topic !== 'all' ? ' · ' + TOPIC[st.topic] : '');
+    }
+    function dropPic() { var o = el.final.querySelector('.t-pic'); if (o) o.remove(); }
+    function makePic(btn) {
+      if (el.final.querySelector('.t-pic')) { dropPic(); return; }
+      if (btn.disabled) return;
+      btn.disabled = true;
+      var topic = st.topic, words = picTitle() + oneLine() + '→정역방향한해의주제과거원인현재상황미래흐름나카드답을여는예아니오보류' + st.picks.map(function (p) { return p.c.n + p.c.r; }).join('');
+      var fonts = document.fonts && document.fonts.load ? Promise.all(['600 20px "Noto Serif KR"', '700 20px "Noto Serif KR"', '500 20px "Noto Sans KR"'].map(function (f) { return document.fonts.load(f, words); })).catch(function () {}) : Promise.resolve();
+      fonts = Promise.race([fonts, new Promise(function (res) { setTimeout(res, 3000); })]);
+      Promise.all([Promise.all(st.picks.map(function (p) { return glyphImg(p.c); })), fonts]).then(function (r) {
+        btn.disabled = false;
+        if (!btn.isConnected || st.phase !== 'done' || st.topic !== topic) return;   /* 그리는 사이에 다시 뽑거나 주제를 바꿨다 */
+        var cv = drawPic(r[0]), title = picTitle(), name = title.replace(/ ?· ?/g, ' ') + '.png';
+        var d = document.createElement('div'), img = new Image(), row = document.createElement('div'), a = document.createElement('a'), note = document.createElement('p');
+        d.className = 't-pic'; img.src = cv.toDataURL('image/png'); img.width = cv.width; img.height = cv.height;
+        img.alt = title + ': ' + st.picks.map(function (p) { return p.c.n + (p.rev ? ' 역방향' : ' 정방향'); }).join(', ');
+        row.className = 't-acts'; a.className = 'btn'; a.href = img.src; a.download = name; a.textContent = '저장'; row.appendChild(a);
+        note.className = 'sub'; note.textContent = '적은 글은 그림에 들어가지 않아요. 저장이 안 되면 그림을 길게 눌러 주세요.';
+        a.addEventListener('click', function () { track('tarot_pic_save', { mode: st.mode }); });
+        cv.toBlob(function (bl) {
+          var f = null; try { f = bl && new File([bl], name, { type: 'image/png' }); } catch (e) { /* 옛 브라우저 */ }
+          if (!f || !navigator.canShare || !navigator.canShare({ files: [f] })) return;
+          var s = document.createElement('button'); s.type = 'button'; s.className = 'btn ghost'; s.textContent = '보내기'; row.appendChild(s);
+          s.addEventListener('click', function () { navigator.share({ files: [f], title: title }).then(function () { track('tarot_pic_share', { mode: st.mode }); }).catch(function () { /* 닫음 */ }); });
+        }, 'image/png');
+        d.appendChild(img); d.appendChild(row); d.appendChild(note); el.final.appendChild(d);
+        d.scrollIntoView({ behavior: REDUCE ? 'auto' : 'smooth', block: 'nearest' });
+        track('tarot_pic', { mode: st.mode });
+      }).catch(function () { btn.disabled = false; toast('그림을 만들지 못했어요. 다시 눌러 주세요.'); });
+    }
+
     /* 공유받은 결과 열기 — #r=모드:주제:카드,카드.r */
     function openShared() {
       var m = /^#r=([a-z]+):([a-z]+):([a-z0-9.,-]+)$/.exec(location.hash);
@@ -348,8 +442,17 @@
     });
     topicBtns.forEach(function (b) {
       b.addEventListener('click', function () {
-        setTopic(b.getAttribute('data-topic'));
+        setTopic(b.getAttribute('data-topic')); dropPic();
         if (st.phase === 'revealing' || st.phase === 'done') { renderReads(); if (st.phase === 'done' && st.shared) history.replaceState(null, '', resultUrl().replace(location.origin, '')); }
+      });
+    });
+    root.querySelectorAll('.t-ex button').forEach(function (b) {   /* 질문 예시 (/draw/ 에만 있다) */
+      b.addEventListener('click', function () {
+        if (st.busy) return;
+        setMode(b.getAttribute('data-m')); setTopic(b.getAttribute('data-t'));
+        el.q.value = b.textContent;
+        el.go.hidden = false; reset(true);
+        setStatus('질문을 떠올리며 카드를 섞으세요.');
       });
     });
     el.go.addEventListener('click', function () { el.go.hidden = false; shuffleAndDeal(); });
@@ -357,6 +460,7 @@
     el.slots.addEventListener('click', function (e) { var b = e.target.closest('.tcard.inslot'); if (b) open(b); });
     root.addEventListener('click', function (e) {
       if (e.target.closest('#t-share')) share();
+      else if (e.target.closest('#t-pic')) makePic(e.target.closest('#t-pic'));
       else if (e.target.closest('#t-again')) { el.go.hidden = false; reset(true); shuffleAndDeal(); }
       else if (e.target.closest('#t-fresh')) { el.go.hidden = false; reset(true); el.stage.scrollIntoView({ behavior: REDUCE ? 'auto' : 'smooth', block: 'center' }); }
     });

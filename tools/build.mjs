@@ -406,6 +406,7 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
   <div class="t-ctrl">
     <div class="t-modes" role="group" aria-label="뽑는 방식"><button type="button" data-mode="one" class="on" aria-pressed="true">한 장</button><button type="button" data-mode="three" aria-pressed="false">세 장 · 과거·현재·미래</button><button type="button" data-mode="yesno" aria-pressed="false">예·아니오</button></div>
     <div class="t-topics" role="group" aria-label="무엇에 대해"><span>주제</span>${[['all', '전체'], ['love', '연애'], ['money', '재물'], ['work', '직장'], ['health', '건강']].map(([k, v], i) => `<button type="button" data-topic="${k}"${i ? '' : ' class="on"'} aria-pressed="${i ? 'false' : 'true'}">${v}</button>`).join('')}</div>
+    <div class="t-ex" role="group" aria-label="질문 예시"><span>이런 질문은 어때요?</span>${[['오늘 어떤 하루일까?', 'one', 'all'], ['그 사람에게 연락이 올까?', 'yesno', 'all'], ['우리 사이는 어떻게 흘러갈까?', 'three', 'love'], ['이직해도 될까?', 'yesno', 'all'], ['이번 달 돈 흐름은?', 'three', 'money']].map(([q, m, t]) => `<button type="button" data-m="${m}" data-t="${t}">${q}</button>`).join('')}</div>
     <label class="t-q"><span>질문 (선택)</span><input type="text" id="t-q" maxlength="60" placeholder="예: 이 일을 시작해도 될까?" autocomplete="off"></label>
   </div>
   <div class="t-shared" hidden><b>공유받은 결과예요.</b> 나도 질문을 떠올리고 직접 골라 보세요. <button type="button" class="btn ghost" id="t-fresh">나도 뽑기</button></div>
@@ -432,7 +433,7 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
 <div class="overline">타로첩</div>
 <h1>${NEW_YEAR}년 신년 타로 — 다섯 장으로 보는 한 해</h1>
 <p class="lead">첫 장은 ${NEW_YEAR}년 전체의 주제, 나머지 네 장은 석 달씩 나눈 흐름이에요. 새해를 떠올리며 마음이 가는 카드를 골라 보세요.</p>
-<div class="tapp" id="tarot-app" data-fixed="year">
+<div class="tapp" id="tarot-app" data-fixed="year" data-year="${NEW_YEAR}">
   <div class="t-ctrl">
     <div class="t-topics" role="group" aria-label="무엇에 대해"><span>주제</span>${[['all', '전체'], ['love', '연애'], ['money', '재물'], ['work', '직장'], ['health', '건강']].map(([k, v], i) => `<button type="button" data-topic="${k}"${i ? '' : ' class="on"'} aria-pressed="${i ? 'false' : 'true'}">${v}</button>`).join('')}</div>
     <label class="t-q"><span>새해 바람 (선택)</span><input type="text" id="t-q" maxlength="60" placeholder="예: 올해는 이직하고 싶어요" autocomplete="off"></label>
