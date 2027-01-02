@@ -447,8 +447,8 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
   const c = todayCard, rev = todayRev;
   const body = `
 <div class="overline">타로첩 · 매일 갱신</div>
-<h1>오늘의 타로 카드 — ${today.y}년 ${today.m}월 ${today.d}일 ${wd}</h1>
-<p class="lead">하루 한 장, 오늘의 결을 비추는 카드입니다. 날짜마다 정해진 카드가 뽑히고 매일 새벽 바뀝니다. 나만의 카드를 뽑고 싶다면 <a href="/draw/">카드 뽑기</a>로 가세요.</p>
+<h1 data-day="${BUILD_ISO}">오늘의 타로 카드 — ${today.y}년 ${today.m}월 ${today.d}일 ${wd}</h1>
+<p class="lead">하루 한 장, 오늘의 결을 비추는 카드입니다. 날짜마다 정해진 카드가 뽑히고 매일 아침 바뀝니다. 나만의 카드를 뽑고 싶다면 <a href="/draw/">카드 뽑기</a>로 가세요.</p>
 <div class="chero${rev ? ' rev' : ''}">
   <div class="chero-card${rev ? ' flip' : ''}">${cardSvg(c)}</div>
   <div class="chero-body">
@@ -462,7 +462,7 @@ ${groups.map(([name, list]) => `<section><h2>${name}</h2><table class="yntable">
 <section><h2>오늘의 한 줄</h2><p class="advice">${esc(c.advice)}</p></section>
 <section><h2>이 카드 더 보기</h2><p><a href="${cUrl(c)}">${esc(c.name)} 전체 의미</a> · <a href="${cUrl(c)}reversed/">역방향</a> · <a href="${groupUrl(c)}">${groupOf(c)} 전체</a></p></section>
 <p class="note">오늘의 일진(60갑자)으로 보는 하루 흐름은 <a href="${SAJU}/day/${BUILD_ISO}/">사주첩의 ${today.m}월 ${today.d}일 일진</a>에서, 오늘 꾼 꿈은 <a href="${DREAM}/">꿈첩</a>에서 이어 보세요.</p>`;
-  add(url, shell({ url, title: `오늘의 타로 카드 ${today.m}월 ${today.d}일 — ${c.name} ${rev ? '역방향' : '정방향'}`, desc: `${today.y}년 ${today.m}월 ${today.d}일 오늘의 타로 카드는 ${c.name} ${rev ? '역방향' : '정방향'}. ${first(rev ? c.rev : c.up)} 하루 한 장, 매일 새벽 갱신.`, body, jsonld: crumbs([{ name: '타로첩', url: '/' }, { name: '오늘의 카드', url }]) }));
+  add(url, shell({ url, title: `오늘의 타로 카드 ${today.m}월 ${today.d}일 — ${c.name} ${rev ? '역방향' : '정방향'}`, desc: `${today.y}년 ${today.m}월 ${today.d}일 오늘의 타로 카드는 ${c.name} ${rev ? '역방향' : '정방향'}. ${first(rev ? c.rev : c.up)} 하루 한 장, 매일 아침 갱신.`, body, jsonld: crumbs([{ name: '타로첩', url: '/' }, { name: '오늘의 카드', url }]) }));
 }
 
 /* ---------- 카드 뽑기 ---------- */
@@ -573,7 +573,7 @@ ${miniBox('마음이 가는 카드 한 장', '질문 하나를 떠올리고, 일
 <div class="todays">${todayBox()}${monthBox()}</div>
 <section><h2><a href="/major/">메이저 아르카나 22장</a></h2>${grid(majors)}</section>
 <section><h2>마이너 아르카나 — 네 수트</h2><div class="suits">${Object.values(SUITS).map((s) => `<a class="suit" href="/${s.slug}/" style="--sc:${s.color}"><svg viewBox="0 0 200 320" aria-hidden="true"><g style="color:${s.color}" transform="translate(0 40)">${GLYPH[s.slug]}</g></svg><b>${s.ko}</b><span>${esc(s.alt)} · ${s.el}</span><small>${esc(s.theme)}</small></a>`).join('')}</div></section>
-<section><h2>질문별로 보기</h2><div class="hubs">${TOPICS.map((tp) => `<a href="/${tp.key}/"><b>${tp.title}</b><span>${tp.desc} 질문에 나온 카드의 뜻</span></a>`).join('')}<a href="/yesno/"><b>예·아니오</b><span>78장 판단표</span></a><a href="/spreads/"><b>배열법</b><span>원카드·쓰리카드·켈틱 크로스</span></a><a href="/guide/"><b>타로 기초</b><span>구조·역방향·질문법</span></a><a href="/daily/"><b>오늘의 카드</b><span>매일 새벽 한 장</span></a></div></section>
+<section><h2>질문별로 보기</h2><div class="hubs">${TOPICS.map((tp) => `<a href="/${tp.key}/"><b>${tp.title}</b><span>${tp.desc} 질문에 나온 카드의 뜻</span></a>`).join('')}<a href="/yesno/"><b>예·아니오</b><span>78장 판단표</span></a><a href="/spreads/"><b>배열법</b><span>원카드·쓰리카드·켈틱 크로스</span></a><a href="/guide/"><b>타로 기초</b><span>구조·역방향·질문법</span></a><a href="/daily/"><b>오늘의 카드</b><span>매일 아침 한 장</span></a></div></section>
 <section class="intro"><p class="intro-label">타로첩 이야기</p><h2>타로첩은 이렇게 읽습니다</h2><ol class="steps"><li><i aria-hidden="true">一</i><div><b>78장을 한 장씩 담았습니다</b><p>타로첩(占帖)은 <a href="${SAJU}/">사주첩</a>이 만든 네 번째 자매 사이트입니다. 첩(帖)은 글을 모아 묶은 책이고, 점(占)은 비춰 보는 일입니다. 라이더 웨이트 덱 78장을 기준으로 합니다.</p></div></li><li><i aria-hidden="true">二</i><div><b>카드마다 다섯 가지를 적었습니다</b><p>그림 묘사, 정방향·역방향 의미, 네 가지 주제 해석, 예·아니오 판단, 한 줄 조언을 카드마다 한 장에 담았습니다.</p></div></li><li><i aria-hidden="true">三</i><div><b>카드 이름으로 바로 찾습니다</b><p>검색창에 카드 이름을 치거나 위의 목록에서 고르세요.</p></div></li></ol></section>`;
   add('/', shell({ url: '/', title: '타로첩 — 타로 카드 78장 의미 사전, 오늘의 카드와 카드 뽑기', desc: '타로 카드 78장 정방향·역방향 의미, 연애·재물·직장·건강별 해석, 예·아니오 판단표, 오늘의 카드, 무료 카드 뽑기. 사주첩이 만든 타로 사전.', body, jsonld: { '@context': 'https://schema.org', '@type': 'WebSite', name: '타로첩', url: SITE + '/', potentialAction: { '@type': 'SearchAction', target: SITE + '/c/?q={q}', 'query-input': 'required name=q' } }, extraScript: '<script src="/js/draw.js" defer></script>' }));
 }
@@ -581,7 +581,7 @@ ${miniBox('마음이 가는 카드 한 장', '질문 하나를 떠올리고, 일
 /* ---------- 정적 페이지 ---------- */
 {
   const simple = (url, title, h1, html) => add(url, shell({ url, title: `${title} — 타로첩`, desc: `${title}. 타로첩 안내.`, body: `<div class="overline">타로첩</div><h1>${h1}</h1><div class="prose">${html}</div>`, noSearch: true }));
-  simple('/about/', '소개', '타로첩 소개', `<p>타로첩(占帖)은 <a href="${SAJU}/">사주첩</a>이 만든 자매 사이트입니다. 라이더 웨이트 덱 78장을 기준으로 카드마다 그림 묘사, 정방향·역방향 의미, 연애·재물·직장·건강별 해석, 예·아니오 판단, 한 줄 조언을 정리했습니다.</p><p>해석은 라이더 웨이트 전통과 널리 쓰이는 현대 해석을 바탕으로 타로첩이 새로 썼습니다. 카드 그림은 저작권 문제가 없는 타로첩 고유의 도안(번호·수트 상징·이름)입니다.</p><p>오늘의 카드는 날짜에 따라 정해지며 매일 새벽 갱신됩니다. 카드 뽑기는 브라우저에서만 이루어지고 질문과 결과는 어디에도 저장되지 않습니다.</p><p>틀린 풀이나 안 되는 화면은 <a href="/contact/">문의</a>로 알려 주세요.</p>`);
+  simple('/about/', '소개', '타로첩 소개', `<p>타로첩(占帖)은 <a href="${SAJU}/">사주첩</a>이 만든 자매 사이트입니다. 라이더 웨이트 덱 78장을 기준으로 카드마다 그림 묘사, 정방향·역방향 의미, 연애·재물·직장·건강별 해석, 예·아니오 판단, 한 줄 조언을 정리했습니다.</p><p>해석은 라이더 웨이트 전통과 널리 쓰이는 현대 해석을 바탕으로 타로첩이 새로 썼습니다. 카드 그림은 저작권 문제가 없는 타로첩 고유의 도안(번호·수트 상징·이름)입니다.</p><p>오늘의 카드는 날짜에 따라 정해지며 매일 아침 갱신됩니다. 카드 뽑기는 브라우저에서만 이루어지고 질문과 결과는 어디에도 저장되지 않습니다.</p><p>틀린 풀이나 안 되는 화면은 <a href="/contact/">문의</a>로 알려 주세요.</p>`);
   simple('/contact/', '문의', '문의', `<p>틀린 풀이나 안 되는 화면을 알려 주시면 확인하고 고칩니다.</p><h3>보내는 곳</h3><p><a href="https://www.instagram.com/sajucheop/" target="_blank" rel="noopener">인스타그램 @sajucheop</a> 메시지로 보내 주세요. 사주첩과 함께 쓰는 계정입니다.</p><h3>함께 적어 주세요</h3><p>카드 이름과 정방향인지 역방향인지, 어느 문장이 이상했는지 적어 주시면 빨리 찾을 수 있습니다. 화면이 안 되면 쓰시는 휴대폰과 브라우저도 알려 주세요.</p><h3>답하기 어려운 것</h3><p>뽑은 카드를 한 분씩 따로 풀어 드리지는 못합니다. 이름이나 전화번호는 적지 마세요.</p>`);
   simple('/terms/', '이용약관', '이용약관', `<h3>1. 서비스</h3><p>타로첩은 타로 카드 의미 사전과 카드 뽑기를 무료로 제공하는 정보 서비스입니다.</p><h3>2. 콘텐츠의 성격</h3><p>모든 해석은 참고용이며 미래를 예언하거나 보증하지 않습니다. 건강·법률·재정 등 중요한 결정은 반드시 전문가와 상의하세요. 이용하다 생긴 결과에 타로첩은 책임지지 않습니다.</p><h3>3. 저작권</h3><p>본문과 도안의 저작권은 타로첩에 있습니다. 출처를 밝힌 짧은 인용은 허용하며, 상업적 복제·전재는 금지합니다.</p><h3>4. 광고</h3><p>사이트는 쿠팡 파트너스 같은 제휴 광고와 Google AdSense 광고를 실을 수 있습니다.</p>`);
   simple('/privacy/', '개인정보처리방침', '개인정보처리방침', `<h3>1. 수집하는 정보</h3><p>타로첩은 회원 가입이나 개인정보 입력을 요구하지 않습니다. 카드 뽑기의 질문과 결과는 서버로 전송되지 않고 브라우저에서만 처리됩니다.</p><h3>2. 쿠키와 분석</h3><p>Google Analytics로 방문 통계(페이지 조회, 기기 종류 등)를 익명으로 수집하며, 브라우저 설정에서 쿠키를 차단할 수 있습니다.</p><h3>3. 광고</h3><p>쿠팡 파트너스와 네이버 쇼핑 광고가 나오고, Google AdSense 광고를 실을 수 있습니다. Google을 비롯한 광고 회사는 쿠키를 이용해 이 사이트나 다른 사이트에 방문한 기록을 바탕으로 광고를 보여 줄 수 있습니다. 맞춤 광고는 <a href="https://adssettings.google.com" rel="noopener">Google 광고 설정</a>이나 <a href="https://www.aboutads.info/choices/" rel="noopener">aboutads.info</a>에서 끌 수 있습니다.</p><h3>4. 제3자 제공</h3><p>수집한 정보를 제3자에게 판매·제공하지 않습니다.</p><h3>5. 문의</h3><p>개인정보 관련 문의는 <a href="/contact/">문의</a>에 적힌 곳으로 보내 주세요.</p>`);

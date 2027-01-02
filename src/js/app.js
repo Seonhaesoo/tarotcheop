@@ -48,3 +48,16 @@
   var q = new URLSearchParams(location.search).get('q');
   if (q) { input.value = q; load().then(function () { render(q); }); }
 })();
+
+/* 오늘의 카드(/daily/) — 새 카드가 올라오기 전 새벽에는 며칠 카드인지 알려 준다 (한국 시각, 2027-01-02) */
+(function () {
+  'use strict';
+  var h = document.querySelector('h1[data-day]');
+  if (!h) return;
+  var day = h.getAttribute('data-day'), p = day.split('-');
+  if (new Date(Date.now() + 324e5).toISOString().slice(0, 10) <= day) return;
+  var n = document.createElement('p');
+  n.className = 'callout';
+  n.textContent = (+p[1]) + '월 ' + (+p[2]) + '일 카드예요. 새 카드는 아침에 올라와요.';
+  h.parentNode.insertBefore(n, h.nextSibling);
+})();
